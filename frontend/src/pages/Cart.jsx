@@ -9,11 +9,20 @@ export default function Cart() {
   const { cart, removeFromCart, updateQuantity, clearCart, getTotalPrice } = useCart();
   const { user, token } = useAuth();
   const [loading, setLoading] = React.useState(false);
+  const [orderType, setOrderType] = React.useState('takeaway');
+  const [tableNumber, setTableNumber] = React.useState('');
+  const [orderError, setOrderError] = React.useState('');
 
   const handleCheckout = async () => {
     if (!user) {
-      alert('Будь ласка, увійдіть в аккаунт');
-      window.location.href = '/login';
+      alert('Будь ласка, зареєструйтесь або увійдіть, щоб оформити замовлення');
+      window.location.href = '/register';
+      return;
+    }
+
+    setOrderError('');
+    if (orderType === 'dine_in' && !tableNumber.trim()) {
+      setOrderError('Оберіть номер столика для замовлення в кафе');
       return;
     }
 
@@ -25,12 +34,18 @@ export default function Cart() {
         quantity: item.quantity
       }));
 
-      await axios.post(`${API_BASE_URL}/orders`, { items }, {
+      await axios.post(`${API_BASE_URL}/orders`, {
+        items,
+        order_type: orderType,
+        table_number: orderType === 'dine_in' ? tableNumber.trim() : null
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       alert('Замовлення успішно створено!');
       clearCart();
+      setTableNumber('');
+      setOrderType('takeaway');
     } catch (err) {
       alert('Помилка при оформленні замовлення: ' + err.message);
     } finally {
@@ -97,12 +112,52 @@ export default function Cart() {
             <strong>{getTotalPrice().toFixed(2)} ₴</strong>
           </div>
 
+          <div className="order-type">
+            <p className="order-type-title">Тип замовлення</p>
+            <div className="order-type-options">
+              <label className={`order-type-option ${orderType === 'takeaway' ? 'active' : ''}`}>
+                <input
+                  type="radio"
+                  name="orderType"
+                  value="takeaway"
+                  checked={orderType === 'takeaway'}
+                  onChange={() => setOrderType('takeaway')}
+                />
+                З собою
+              </label>
+              <label className={`order-type-option ${orderType === 'dine_in' ? 'active' : ''}`}>
+                <input
+                  type="radio"
+                  name="orderType"
+                  value="dine_in"
+                  checked={orderType === 'dine_in'}
+                  onChange={() => setOrderType('dine_in')}
+                />
+                В кафе
+              </label>
+            </div>
+
+            {orderType === 'dine_in' && (
+              <div className="table-select">
+                <label>Номер столика</label>
+                <input
+                  type="text"
+                  placeholder="Напр. 5"
+                  value={tableNumber}
+                  onChange={(e) => setTableNumber(e.target.value)}
+                />
+              </div>
+            )}
+
+            {orderError && <div className="order-error">{orderError}</div>}
+          </div>
+
           <button 
             className="btn btn-primary btn-block"
             onClick={handleCheckout}
-            disabled={loading}
+            disabled={loading || !user}
           >
-            {loading ? 'Обробка...' : 'Оформити замовлення'}
+            {!user ? 'Увійдіть/Зареєструйтесь для замовлення' : (loading ? 'Обробка...' : 'Оформити замовлення')}
           </button>
 
           <button 

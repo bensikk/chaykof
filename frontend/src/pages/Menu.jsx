@@ -39,7 +39,8 @@ export default function Menu() {
       const response = await axios.get(`${API_BASE_URL}/categories`);
       setCategories(response.data);
       if (response.data.length > 0) {
-        setSelectedCategory(response.data[0].id);
+        const pizzaCategory = response.data.find(cat => cat.name === 'Піца');
+        setSelectedCategory((pizzaCategory || response.data[0]).id);
       }
     } catch (err) {
       console.error('Error fetching categories:', err);

@@ -6,6 +6,7 @@ import '../styles/ProductCard.css';
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [quantity, setQuantity] = React.useState(1);
+  const isAvailable = product.available !== false;
 
   const variants = Array.isArray(product.variants) && product.variants.length > 0
     ? product.variants
@@ -17,6 +18,7 @@ export default function ProductCard({ product }) {
   const selectedVariant = variants.find(v => String(v.id) === String(selectedVariantId)) || defaultVariant;
 
   const handleAddToCart = () => {
+    if (!isAvailable) return;
     addToCart(product, selectedVariant, quantity);
     setQuantity(1);
   };
@@ -58,7 +60,7 @@ export default function ProductCard({ product }) {
   };
 
   return (
-    <div className="product-card">
+    <div className={`product-card ${!isAvailable ? 'unavailable' : ''}`}>
       <div className="product-image-container">
         {product.image_url ? (
           <img 
@@ -71,6 +73,9 @@ export default function ProductCard({ product }) {
         <div className="product-image-placeholder">
           Немає фото
         </div>
+        {!isAvailable && (
+          <div className="availability-badge">Недоступно</div>
+        )}
       </div>
       
       <div className="product-info">
@@ -83,6 +88,7 @@ export default function ProductCard({ product }) {
             id={`variant-${product.id}`}
             value={selectedVariantId}
             onChange={(e) => setSelectedVariantId(e.target.value)}
+            disabled={!isAvailable}
           >
             {variants.map(v => (
               <option key={v.id} value={v.id}>
@@ -101,6 +107,7 @@ export default function ProductCard({ product }) {
             <button 
               className="qty-btn"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
+              disabled={!isAvailable}
             >
               −
             </button>
@@ -110,17 +117,19 @@ export default function ProductCard({ product }) {
               onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
               min="1"
               className="qty-input"
+              disabled={!isAvailable}
             />
             <button 
               className="qty-btn"
               onClick={() => setQuantity(quantity + 1)}
+              disabled={!isAvailable}
             >
               +
             </button>
           </div>
           
-          <button className="add-to-cart-btn" onClick={handleAddToCart}>
-            До кошика
+          <button className="add-to-cart-btn" onClick={handleAddToCart} disabled={!isAvailable}>
+            {isAvailable ? 'До кошика' : 'Недоступно'}
           </button>
         </div>
       </div>

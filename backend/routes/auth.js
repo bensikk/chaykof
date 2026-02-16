@@ -6,15 +6,54 @@ const { verifyToken } = require('../middleware/auth');
 
 const router = express.Router();
 
+const normalizePhone = (value) => {
+  const trimmed = value?.trim() || '';
+  if (/^0\d{9}$/.test(trimmed)) {
+    return `+38${trimmed}`;
+  }
+  return trimmed;
+};
+
+const buildPhoneCandidates = (value) => {
+  const candidates = new Set();
+  const trimmed = value?.trim() || '';
+
+  if (!trimmed) {
+    return [];
+  }
+
+  candidates.add(trimmed);
+
+  const normalized = normalizePhone(trimmed);
+  if (normalized) {
+    candidates.add(normalized);
+  }
+
+  if (/^\+380\d{9}$/.test(normalized)) {
+    candidates.add(`0${normalized.slice(4)}`);
+  }
+
+  return Array.from(candidates);
+};
+
 // Реєстрація
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password, name } = req.body;
+    const { username, phone, password, name } = req.body;
     const normalizedUsername = username?.trim();
-    const normalizedEmail = email?.trim() || null;
+    const normalizedPhone = normalizePhone(phone);
+    const phoneRegex = /^\+380\d{9}$/;
 
-    if (!normalizedUsername || !password) {
-      return res.status(400).json({ error: 'Username and password are required' });
+    if (!normalizedUsername || !password || !normalizedPhone || !name) {
+      return res.status(400).json({ error: 'Username, password, name and phone are required' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+
+    if (!phoneRegex.test(normalizedPhone)) {
+      return res.status(400).json({ error: 'Invalid phone format. Use +380XXXXXXXXX or 0XXXXXXXXX' });
     }
 
     // Перевірка на наявність користувача
@@ -27,15 +66,13 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Username already exists' });
     }
 
-    if (normalizedEmail) {
-      const emailExists = await pool.query(
-        'SELECT id FROM users WHERE email = $1',
-        [normalizedEmail]
-      );
+    const phoneExists = await pool.query(
+      'SELECT id FROM users WHERE phone = $1',
+      [normalizedPhone]
+    );
 
-      if (emailExists.rows.length > 0) {
-        return res.status(400).json({ error: 'Email already exists' });
-      }
+    if (phoneExists.rows.length > 0) {
+      return res.status(400).json({ error: 'Phone already exists' });
     }
 
     // Хешування пароля
@@ -43,8 +80,8 @@ router.post('/register', async (req, res) => {
 
     // Вставка користувача
     const result = await pool.query(
-      'INSERT INTO users (username, email, password, name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, username, email, name, role',
-      [normalizedUsername, normalizedEmail, hashedPassword, name, 'user']
+      'INSERT INTO users (username, phone, password, name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, username, phone, name, role',
+      [normalizedUsername, normalizedPhone, hashedPassword, name, 'user']
     );
 
     res.status(201).json({
@@ -59,16 +96,29 @@ router.post('/register', async (req, res) => {
 // Логін
 router.post('/login', async (req, res) => {
   try {
-    const { username, login, email, password } = req.body;
-    const loginValue = username?.trim() || login?.trim() || email?.trim();
+    const { username, login, phone, password } = req.body;
+    const loginValue = username?.trim() || login?.trim() || phone?.trim();
+    const phoneCandidates = buildPhoneCandidates(loginValue);
+    const rawDigits = (loginValue || '').replace(/\D/g, '');
+    const digitsCandidates = new Set();
+
+    if (rawDigits) {
+      digitsCandidates.add(rawDigits);
+      if (rawDigits.length === 10 && rawDigits.startsWith('0')) {
+        digitsCandidates.add(`380${rawDigits.slice(1)}`);
+      }
+      if (rawDigits.length === 12 && rawDigits.startsWith('380')) {
+        digitsCandidates.add(`0${rawDigits.slice(3)}`);
+      }
+    }
 
     if (!loginValue || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
     }
 
     const result = await pool.query(
-      'SELECT * FROM users WHERE username = $1 OR email = $1',
-      [loginValue]
+      'SELECT * FROM users WHERE username = $1 OR phone = ANY($2) OR regexp_replace(phone, \'\\D\', \'\', \'g\') = ANY($3)',
+      [loginValue, phoneCandidates, Array.from(digitsCandidates)]
     );
 
     if (result.rows.length === 0) {
@@ -83,7 +133,7 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, username: user.username, email: user.email, role: user.role },
+      { id: user.id, username: user.username, phone: user.phone, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRE }
     );
@@ -94,7 +144,7 @@ router.post('/login', async (req, res) => {
       user: {
         id: user.id,
         username: user.username,
-        email: user.email,
+        phone: user.phone,
         name: user.name,
         role: user.role
       }
@@ -108,7 +158,7 @@ router.post('/login', async (req, res) => {
 router.get('/profile', verifyToken, async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, username, email, name, role FROM users WHERE id = $1',
+      'SELECT id, username, phone, name, role FROM users WHERE id = $1',
       [req.user.id]
     );
 

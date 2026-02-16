@@ -36,6 +36,7 @@ const upload = multer({
 router.get('/', async (req, res) => {
   try {
     const categoryId = req.query.category;
+    const availableOnly = req.query.available === 'true';
     const params = [];
 
     let query = `
@@ -62,12 +63,16 @@ router.get('/', async (req, res) => {
       JOIN categories c ON p.category_id = c.id
       LEFT JOIN product_variants pv ON pv.product_id = p.id
       LEFT JOIN product_variants dv ON dv.product_id = p.id AND dv.is_default = true
-      WHERE p.available = true
+      WHERE 1=1
     `;
 
     if (categoryId) {
       query += ' AND p.category_id = $1';
       params.push(categoryId);
+    }
+
+    if (availableOnly) {
+      query += ` AND p.available = true`;
     }
 
     query += ' GROUP BY p.id, c.id, dv.price ORDER BY p.created_at DESC';

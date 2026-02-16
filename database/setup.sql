@@ -22,7 +22,7 @@ CREATE TYPE user_role AS ENUM ('user', 'admin', 'manager');
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
-    email VARCHAR(255) UNIQUE,
+    phone VARCHAR(20) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     name VARCHAR(255),
     role user_role DEFAULT 'user',
@@ -71,6 +71,9 @@ CREATE TABLE orders (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     total_price DECIMAL(10, 2) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    order_type VARCHAR(20) NOT NULL DEFAULT 'takeaway',
+    table_number VARCHAR(20),
     status VARCHAR(50) DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -81,7 +84,7 @@ CREATE TABLE order_items (
     id SERIAL PRIMARY KEY,
     order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     product_id INTEGER NOT NULL REFERENCES products(id),
-    variant_id INTEGER REFERENCES product_variants(id),
+    variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL,
     variant_label VARCHAR(150),
     variant_grams INTEGER,
     quantity INTEGER NOT NULL,
@@ -100,10 +103,10 @@ CREATE INDEX idx_order_items_order ON order_items(order_id);
 -- Пароль для всіх: "password"
 -- Хеш: $2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi
 
-INSERT INTO users (username, email, password, name, role) VALUES
-    ('admin', 'admin@chaykof.com', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Адміністратор', 'admin'),
-    ('manager', 'manager@chaykof.com', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Менеджер', 'manager'),
-    ('user', 'user@chaykof.com', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Тестовий користувач', 'user');
+INSERT INTO users (username, phone, password, name, role) VALUES
+    ('admin', '+380990000001', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Адміністратор', 'admin'),
+    ('manager', '+380990000002', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Менеджер', 'manager'),
+    ('user', '+380990000003', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Тестовий користувач', 'user');
 
 -- ================================================
 -- КАТЕГОРІЇ (19 категорій)

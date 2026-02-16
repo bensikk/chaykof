@@ -35,7 +35,7 @@ export default function Login() {
         
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Логін</label>
+            <label>Логін або телефон</label>
             <input
               type="text"
               value={username}
@@ -50,6 +50,7 @@ export default function Login() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
               required
             />
           </div>
@@ -63,12 +64,6 @@ export default function Login() {
           Немаєте обліку? <a href="/register">Реєстрація</a>
         </p>
 
-        <div className="demo-accounts">
-          <p><strong>Демо-акаунти:</strong></p>
-          <p>Логін: admin | Пароль: password</p>
-          <p>Логін: manager | Пароль: password</p>
-          <p>Логін: user | Пароль: password</p>
-        </div>
       </div>
     </div>
   );

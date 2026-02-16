@@ -52,7 +52,7 @@ export default function Header() {
 
             {user ? (
               <div className="user-menu">
-                <span className="user-name">{user.name || user.username || user.email}</span>
+                <span className="user-name">{user.name || user.username || user.phone}</span>
                 <button className="btn btn-secondary" onClick={() => { logout(); closeMenu(); }}>
                   Вихід
                 </button>

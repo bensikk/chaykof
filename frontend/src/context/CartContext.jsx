@@ -1,9 +1,41 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext();
 
 export function CartProvider({ children }) {
+  const auth = useAuth();
+  const user = auth?.user ?? null;
+  const loading = auth?.loading ?? false;
   const [cart, setCart] = useState([]);
+  const hydratedKeyRef = useRef(null);
+
+  const storageKey = user ? `cart_user_${user.id}` : 'cart_guest';
+
+  useEffect(() => {
+    if (loading) return;
+
+    try {
+      const saved = localStorage.getItem(storageKey);
+      setCart(saved ? JSON.parse(saved) : []);
+    } catch (err) {
+      console.error('Failed to load cart from storage:', err);
+      setCart([]);
+    }
+
+    hydratedKeyRef.current = storageKey;
+  }, [storageKey, loading]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (hydratedKeyRef.current !== storageKey) return;
+
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(cart));
+    } catch (err) {
+      console.error('Failed to save cart to storage:', err);
+    }
+  }, [cart, storageKey, loading]);
 
   const addToCart = (product, variant, quantity = 1) => {
     setCart(prevCart => {

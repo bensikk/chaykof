@@ -7,13 +7,27 @@ const router = express.Router();
 // Створення замовлення
 router.post('/', verifyToken, async (req, res) => {
   try {
-    const { items } = req.body; // items = [{ product_id, variant_id, quantity }, ...]
+    const { items, order_type, table_number } = req.body; // items = [{ product_id, variant_id, quantity }, ...]
 
     if (!items || items.length === 0) {
       return res.status(400).json({ error: 'Items are required' });
     }
 
+    const normalizedOrderType = order_type === 'dine_in' ? 'dine_in' : 'takeaway';
+    const normalizedTableNumber = table_number ? String(table_number).trim() : null;
+
+    if (normalizedOrderType === 'dine_in' && !normalizedTableNumber) {
+      return res.status(400).json({ error: 'Table number is required for dine-in orders' });
+    }
+
     await pool.query('BEGIN');
+
+    const userResult = await pool.query('SELECT phone FROM users WHERE id = $1', [req.user.id]);
+    if (userResult.rows.length === 0) {
+      await pool.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const userPhone = userResult.rows[0].phone;
 
     // Розрахунок загальної вартості
     let totalPrice = 0;
@@ -49,8 +63,8 @@ router.post('/', verifyToken, async (req, res) => {
 
     // Створення замовлення
     const orderResult = await pool.query(
-      'INSERT INTO orders (user_id, total_price, status) VALUES ($1, $2, $3) RETURNING *',
-      [req.user.id, totalPrice, 'pending']
+      'INSERT INTO orders (user_id, total_price, status, phone, order_type, table_number) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+      [req.user.id, totalPrice, 'pending', userPhone, normalizedOrderType, normalizedTableNumber]
     );
 
     const orderId = orderResult.rows[0].id;
@@ -80,7 +94,7 @@ router.post('/', verifyToken, async (req, res) => {
 router.get('/all', verifyToken, isManagerOrAdmin, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT o.*, u.name as user_name, u.username as user_login, u.email as user_email,
+      `SELECT o.*, u.name as user_name, u.username as user_login, u.phone as user_phone,
               json_agg(
                 json_build_object(
                   'id', oi.id,
@@ -97,7 +111,7 @@ router.get('/all', verifyToken, isManagerOrAdmin, async (req, res) => {
        JOIN users u ON o.user_id = u.id
        LEFT JOIN order_items oi ON o.id = oi.order_id
        LEFT JOIN products p ON oi.product_id = p.id
-       GROUP BY o.id, u.name, u.username, u.email
+       GROUP BY o.id, u.name, u.username, u.phone
        ORDER BY o.created_at DESC`
     );
 

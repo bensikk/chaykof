@@ -33,17 +33,18 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (username, password) => {
-    const response = await axios.post(`${API_BASE_URL}/auth/login`, { username, password });
+    const loginValue = username?.trim() || '';
+    const response = await axios.post(`${API_BASE_URL}/auth/login`, { username: loginValue, password });
     localStorage.setItem('token', response.data.token);
     setToken(response.data.token);
     setUser(response.data.user);
     return response.data;
   };
 
-  const register = async (username, password, name, email) => {
+  const register = async (username, password, name, phone) => {
     const response = await axios.post(`${API_BASE_URL}/auth/register`, { 
       username,
-      email,
+      phone,
       password, 
       name 
     });

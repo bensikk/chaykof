@@ -161,6 +161,21 @@ img {
   transition: all 0.3s ease;
 }
 
+.form-group .input-error {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+
+.field-error {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.6);
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
 .form-group input:focus,
 .form-group textarea:focus,
 .form-group select:focus {
