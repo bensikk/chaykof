@@ -20,8 +20,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Локально фото лежать у backend/uploads. На хостингу диска немає, там фото у Vercel Blob.
-if (!usesBlobStorage) {
+// Локально фото лежать у backend/uploads. На Vercel диск лише для читання, там фото у Vercel Blob.
+if (!usesBlobStorage && !process.env.VERCEL) {
   const uploadsDir = path.join(__dirname, 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
   app.use('/uploads', express.static(uploadsDir));

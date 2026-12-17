@@ -57,6 +57,11 @@ async function saveProductImage(file) {
     return blob.url;
   }
 
+  if (process.env.VERCEL) {
+    // На Vercel немає постійного диска: без Blob фото нікуди зберегти
+    throw new HttpError(503, 'Сховище фото не підключене. Підключіть Vercel Blob у вкладці Storage проєкту');
+  }
+
   await fs.promises.writeFile(path.join(UPLOADS_DIR, filename), buffer);
   return `/uploads/${filename}`;
 }
