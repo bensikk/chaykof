@@ -1,0 +1,12 @@
+# Netlify: збирає фронтенд з папки frontend.
+# Адресу бекенду на Vercel задайте в Netlify: Site configuration → Environment variables → VITE_API_URL
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+# Усі сторінки сайту (/menu, /admin...) віддає index.html, далі працює React Router
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

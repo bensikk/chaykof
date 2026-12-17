@@ -1,4 +1,6 @@
-// Фото товарів: прийом файлу, стискання і зберігання в backend/uploads
+// Фото товарів: прийом файлу, стискання і зберігання.
+// Локально фото лежать у backend/uploads. На Vercel диска немає, тому там фото йдуть
+// у Vercel Blob (вмикається сам, коли задано BLOB_READ_WRITE_TOKEN).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -10,7 +12,10 @@ const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 const MAX_UPLOAD_MB = 15;
 const MAX_SIDE_PX = 1200;
 
-// Файл тримаємо в пам'яті: на диск пишемо вже стиснуту версію
+const usesBlobStorage = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+const BLOB_HOST = /^https:\/\/[^/]+\.blob\.vercel-storage\.com\//;
+
+// Файл тримаємо в пам'яті: зберігаємо вже стиснуту версію
 const imageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 },
@@ -30,27 +35,44 @@ async function saveProductImage(file) {
     throw new HttpError(400, 'Файл не завантажено');
   }
 
-  const filename = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}.webp`;
+  let buffer;
   try {
-    await sharp(file.buffer)
+    buffer = await sharp(file.buffer)
       .rotate() // повертаємо за EXIF, щоб фото з телефона не лежали боком
       .resize({ width: MAX_SIDE_PX, height: MAX_SIDE_PX, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 80 })
-      .toFile(path.join(UPLOADS_DIR, filename));
+      .toBuffer();
   } catch (err) {
     throw new HttpError(400, 'Не вдалося прочитати зображення. Спробуйте JPG або PNG');
   }
+
+  const filename = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}.webp`;
+
+  if (usesBlobStorage) {
+    const { put } = require('@vercel/blob');
+    const blob = await put(`products/${filename}`, buffer, {
+      access: 'public',
+      contentType: 'image/webp',
+    });
+    return blob.url;
+  }
+
+  await fs.promises.writeFile(path.join(UPLOADS_DIR, filename), buffer);
   return `/uploads/${filename}`;
 }
 
-// Шлях до файлу на диску для /uploads/..., або null для зовнішніх посилань
+// Шлях до файлу на диску для /uploads/..., або null для інших адрес
 const localImagePath = (url) => {
   if (typeof url !== 'string' || !url.startsWith('/uploads/')) return null;
-  const filePath = path.join(UPLOADS_DIR, path.basename(url));
-  return filePath;
+  return path.join(UPLOADS_DIR, path.basename(url));
 };
 
-const localImageExists = (url) => {
+const isBlobImage = (url) => typeof url === 'string' && BLOB_HOST.test(url);
+
+// Фото, яке завантажив адмін (а не взяте з choiceqr), і воно справді є.
+// Старі шляхи /uploads/... на файли, яких немає на диску, не рахуються.
+const ownImageExists = (url) => {
+  if (isBlobImage(url)) return true;
   const filePath = localImagePath(url);
   return Boolean(filePath && fs.existsSync(filePath));
 };
@@ -58,23 +80,30 @@ const localImageExists = (url) => {
 // Видаляє файл фото, якщо він більше ніде не використовується
 async function deleteImageIfUnused(db, url) {
   const filePath = localImagePath(url);
-  if (!filePath) return;
+  const blob = isBlobImage(url) && usesBlobStorage;
+  if (!filePath && !blob) return;
 
   const used = await db.query('SELECT 1 FROM products WHERE image_url = $1 LIMIT 1', [url]);
   if (used.rows.length > 0) return;
 
   try {
-    await fs.promises.unlink(filePath);
+    if (blob) {
+      const { del } = require('@vercel/blob');
+      await del(url);
+    } else {
+      await fs.promises.unlink(filePath);
+    }
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error('Failed to delete image:', err);
+    // Фото вже немає або сховище недоступне: на роботу сайту це не впливає
+    if (err.code !== 'ENOENT') console.error('Failed to delete image:', err.message);
   }
 }
 
 module.exports = {
-  UPLOADS_DIR,
   MAX_UPLOAD_MB,
+  usesBlobStorage,
   imageUpload,
   saveProductImage,
-  localImageExists,
+  ownImageExists,
   deleteImageIfUnused,
 };

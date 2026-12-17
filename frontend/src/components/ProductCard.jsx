@@ -2,6 +2,7 @@ import React from 'react';
 import { useCart } from '../context/CartContext';
 import { useOrdersEnabled } from '../hooks/useCafeInfo';
 import { PRODUCT_LABELS } from '../constants/labels';
+import { imageUrl } from '../api/client';
 import '../styles/ProductCard.css';
 
 export default function ProductCard({ product }) {
@@ -26,10 +27,7 @@ export default function ProductCard({ product }) {
     setQuantity(1);
   };
 
-  // Зовнішні посилання лишаємо як є, файли з /uploads віддає бекенд через проксі Vite
-  const imageSrc = product.image_url && !/^(https?:)?\//.test(product.image_url)
-    ? `/${product.image_url}`
-    : product.image_url;
+  const imageSrc = imageUrl(product.image_url);
 
   return (
     <div className={`product-card ${!isAvailable ? 'unavailable' : ''}`}>

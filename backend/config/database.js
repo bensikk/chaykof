@@ -1,12 +1,22 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
+// На хостингу база задається одним рядком DATABASE_URL (Neon дає його готовим),
+// локально — окремими DB_HOST, DB_PORT тощо
+const connectionConfig = () => (process.env.DATABASE_URL
+  ? { connectionString: process.env.DATABASE_URL }
+  : {
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+  });
+
 const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  ...connectionConfig(),
+  // Serverless-функцій може бути запущено кілька одночасно: кожній вистачить кількох з'єднань
+  max: process.env.VERCEL ? 3 : 10,
 });
 
 pool.on('error', (err) => {
@@ -32,3 +42,4 @@ async function withTransaction(fn) {
 
 module.exports = pool;
 module.exports.withTransaction = withTransaction;
+module.exports.connectionConfig = connectionConfig;

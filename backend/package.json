@@ -9,12 +9,14 @@
     "db:create": "node scripts/db.js create",
     "db:setup": "node scripts/db.js setup",
     "db:migrate": "node scripts/db.js migrate",
-    "menu:import": "node scripts/db.js import"
+    "menu:import": "node scripts/db.js import",
+    "db:secure": "node scripts/db.js secure"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.0.3",

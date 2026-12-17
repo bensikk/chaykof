@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import api, { getErrorMessage } from '../api/client';
+import api, { getErrorMessage, imageUrl } from '../api/client';
+import compressImage from '../utils/compressImage';
 
 // Фото товару в списку адмінки: додати, замінити або прибрати одним кліком.
 // На телефоні вибір файлу пропонує й камеру, тож страву можна сфотографувати і одразу завантажити.
@@ -16,7 +17,7 @@ export default function ProductPhotoCell({ product, onChange }) {
     setBusy(true);
     try {
       const data = new FormData();
-      data.append('image', file);
+      data.append('image', await compressImage(file));
       const response = await api.post(`/products/${product.id}/image`, data);
       setBroken(false);
       onChange(product.id, response.data.image_url);
@@ -48,7 +49,7 @@ export default function ProductPhotoCell({ product, onChange }) {
       {hasImage ? (
         <>
           <img
-            src={product.image_url}
+            src={imageUrl(product.image_url)}
             alt={product.name}
             className="photo-thumb"
             loading="lazy"

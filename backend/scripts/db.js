@@ -11,14 +11,12 @@ const { Client } = require('pg');
 
 const DATABASE_DIR = path.join(__dirname, '..', '..', 'database');
 
+const { connectionConfig } = require('../config/database');
+
+// database — лише для локальної бази (create підключається до службової postgres)
 const connect = async (database) => {
-  const client = new Client({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT,
-    database,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-  });
+  const config = connectionConfig();
+  const client = new Client(database && !process.env.DATABASE_URL ? { ...config, database } : config);
   await client.connect();
   return client;
 };
@@ -37,6 +35,10 @@ const runSqlFiles = async (files) => {
 
 const commands = {
   async create() {
+    if (process.env.DATABASE_URL) {
+      console.log('✓ DATABASE_URL задано: базу вже створив хостинг');
+      return;
+    }
     const client = await connect('postgres');
     try {
       const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [process.env.DB_NAME]);
@@ -52,6 +54,33 @@ const commands = {
     }
   },
   setup: () => runSqlFiles(['setup.sql']),
+  // Перед показом людям: новий пароль адміна і видалення тестових акаунтів user/manager
+  async secure() {
+    const password = process.argv[3];
+    if (!password || password.length < 8) {
+      throw new Error('Вкажіть новий пароль адміна (мінімум 8 символів): npm run db:secure -- "НовийПароль"');
+    }
+    const bcrypt = require('bcryptjs');
+    const client = await connect();
+    try {
+      const hash = await bcrypt.hash(password, 10);
+      const admin = await client.query("UPDATE users SET password = $1 WHERE username = 'admin' RETURNING id", [hash]);
+      if (admin.rows.length === 0) throw new Error('Користувача admin не знайдено');
+      console.log('✓ Пароль адміна змінено');
+
+      for (const username of ['user', 'manager']) {
+        try {
+          const r = await client.query('DELETE FROM users WHERE username = $1 RETURNING id', [username]);
+          if (r.rows.length) console.log(`✓ Тестовий акаунт ${username} видалено`);
+        } catch (err) {
+          if (err.code !== '23503') throw err;
+          console.log(`• ${username} має замовлення, тому лишається`);
+        }
+      }
+    } finally {
+      await client.end();
+    }
+  },
   migrate: () => runSqlFiles(
     fs.readdirSync(DATABASE_DIR).filter((f) => /^migrate_.*\.sql$/.test(f)).sort()
   ),

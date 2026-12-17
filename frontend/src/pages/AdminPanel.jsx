@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import api, { getErrorMessage } from '../api/client';
+import api, { getErrorMessage, imageUrl as resolveImageUrl } from '../api/client';
 import { useRequireRole } from '../context/AuthContext';
 import { PRODUCT_LABELS } from '../constants/labels';
 import ProductPhotoCell from '../components/ProductPhotoCell';
 import CafeInfoEditor from '../components/CafeInfoEditor';
+import compressImage from '../utils/compressImage';
 import '../styles/AdminPanel.css';
 
 export default function AdminPanel() {
@@ -26,43 +27,14 @@ export default function AdminPanel() {
     available: true,
     labels: []
   });
-  const [lastSync, setLastSync] = useState(null);
-  const [syncing, setSyncing] = useState(false);
   const editingProduct = editingId ? products.find(p => p.id === editingId) : null;
 
   useEffect(() => {
     if (allowed) {
       fetchProducts();
       fetchCategories();
-      fetchSyncStatus();
     }
   }, [allowed]);
-
-  const fetchSyncStatus = async () => {
-    try {
-      const response = await api.get('/menu/sync');
-      setLastSync(response.data.last);
-    } catch (err) {
-      console.error('Error fetching sync status:', err);
-    }
-  };
-
-  // Імпорт актуального меню з choiceqr
-  const syncMenu = async () => {
-    setSyncing(true);
-    try {
-      const { data } = await api.post('/menu/sync');
-      const s = data.stats;
-      alert(`${data.message}\nНових товарів: ${s.productsCreated}\nОновлено: ${s.productsUpdated}\nПриховано: ${s.productsHidden}`);
-      fetchProducts();
-      fetchCategories();
-      fetchSyncStatus();
-    } catch (err) {
-      alert(getErrorMessage(err, 'Не вдалося оновити меню'));
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const toggleLabel = (label) => {
     setFormData(prev => ({
@@ -136,9 +108,8 @@ export default function AdminPanel() {
 
       if (imageFile) {
         const uploadData = new FormData();
-        uploadData.append('image', imageFile);
+        uploadData.append('image', await compressImage(imageFile));
         const uploadRes = await api.post('/products/upload', uploadData);
-        // У БД зберігаємо відносний шлях /uploads/...
         imageUrl = uploadRes.data.url;
         setFormData(prev => ({ ...prev, image_url: imageUrl }));
         setImageFile(null);
@@ -223,7 +194,7 @@ export default function AdminPanel() {
     setShowForm(false);
   };
 
-  const previewImage = imageFile ? URL.createObjectURL(imageFile) : (formData.image_url || '');
+  const previewImage = imageFile ? URL.createObjectURL(imageFile) : (resolveImageUrl(formData.image_url) || '');
   
   // Товари обраної категорії
   const query = productSearch.trim().toLowerCase();
@@ -249,14 +220,6 @@ export default function AdminPanel() {
         <button className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
           {showForm ? 'Скасувати' : '+ Додати товар'}
         </button>
-        <button className="btn btn-secondary" onClick={syncMenu} disabled={syncing}>
-          {syncing ? 'Оновлюємо...' : '🔄 Оновити меню з choiceqr'}
-        </button>
-        <span className="sync-info">
-          {lastSync
-            ? `Останнє оновлення: ${new Date(lastSync.at).toLocaleString('uk-UA')}`
-            : 'Меню ще не імпортувалось з choiceqr'}
-        </span>
       </div>
 
       <CafeInfoEditor />
@@ -495,6 +458,7 @@ export default function AdminPanel() {
                   <td data-label="Ціна">{product.price} ₴</td>
                   <td data-label="Доступно">{product.available ? '✓' : '✗'}</td>
                   <td data-label="Дії" className="actions-cell">
+                    <div className="actions-group">
                     <button
                       className="btn btn-sm btn-primary"
                       onClick={() => handleEdit(product)}
@@ -507,6 +471,7 @@ export default function AdminPanel() {
                     >
                       Видалити
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))}

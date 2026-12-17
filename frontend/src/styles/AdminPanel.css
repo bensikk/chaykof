@@ -200,8 +200,17 @@
   background-color: #1f2937;
 }
 
+.products-table .actions-cell {
+  white-space: nowrap;
+}
+
+.actions-cell .actions-group {
+  display: flex;
+  gap: 8px;
+}
+
 .products-table .btn {
-  margin: 0 5px;
+  margin: 0;
   width: auto;
   padding: 8px 14px;
   font-size: 0.85rem;
@@ -253,37 +262,64 @@
     flex-shrink: 0;
   }
 
-  .products-list {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    margin: 0 -20px;
-    padding: 0 20px;
-  }
-
-  .products-list table {
-    font-size: 0.85rem;
+  /* На телефоні таблиця стає списком карток: фото зліва, дані праворуч, кнопки внизу */
+  .products-list table,
+  .products-list tbody,
+  .products-list tr,
+  .products-list td {
+    display: block;
     width: 100%;
-    min-width: 600px;
   }
 
-  .products-table th {
-    padding: 10px 8px;
-    font-size: 0.8rem;
+  .products-list thead {
+    display: none;
   }
 
-  .products-table td {
-    padding: 10px 8px;
+  .products-list tr {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    column-gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #374151;
+  }
+
+  .products-table tr:hover {
+    background: none;
+  }
+
+  .products-list td {
+    padding: 2px 0;
+    border: none;
+    font-size: 0.9rem;
+  }
+
+  .products-list td[data-label="Фото"] {
+    grid-row: 1 / span 4;
+  }
+
+  .products-list td[data-label="Назва"] {
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .products-list td[data-label="Категорія"],
+  .products-list td[data-label="Доступно"] {
+    color: var(--muted);
     font-size: 0.85rem;
   }
 
-  .products-table .actions-cell {
-    white-space: nowrap;
+  .products-list td[data-label="Доступно"]::before {
+    content: 'Доступно: ';
   }
 
-  .products-table .btn {
-    padding: 6px 10px;
-    font-size: 0.75rem;
-    margin: 2px;
+  .products-list td.actions-cell {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+  }
+
+  .actions-cell .actions-group .btn {
+    flex: 1;
+    padding: 10px;
   }
 }
 
@@ -444,4 +480,34 @@
   background: var(--surface);
   color: var(--text);
   color-scheme: dark;
+}
+
+@media (max-width: 768px) {
+  .categories-filter {
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .categories-filter::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Кнопка «Додати» займає місце мініатюри, а не налазить на назву */
+  .photo-cell,
+  .photo-cell .photo-add {
+    width: 72px;
+    height: 72px;
+  }
+
+  .photo-cell .photo-add {
+    white-space: normal;
+    padding: 4px;
+    line-height: 1.2;
+    font-size: 0.75rem;
+  }
+
+  .photo-thumb {
+    width: 72px;
+    height: 72px;
+  }
 }

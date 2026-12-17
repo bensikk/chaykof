@@ -9,7 +9,7 @@
 //   - товари, додані вручну в адмінці, не чіпає.
 const pool = require('../config/database');
 const { withTransaction } = require('../config/database');
-const { localImageExists } = require('./images');
+const { ownImageExists } = require('./images');
 
 const CHOICEQR_URL = (process.env.CHOICEQR_URL || 'https://chaykof907.choiceqr.com').replace(/\/+$/, '');
 const LABEL_TYPES = ['new', 'spicy', 'middle-spicy', 'vegetarian', 'vegan'];
@@ -221,7 +221,7 @@ const syncProducts = async (client, sections, categoryIds, stats) => {
         productId = match.id;
         // Фото, завантажене в адмінці, важливіше за фото з choiceqr.
         // Старі шляхи на файли, яких немає на диску, замінюємо.
-        const imageUrl = localImageExists(match.image_url) ? match.image_url : (item.imageUrl || null);
+        const imageUrl = ownImageExists(match.image_url) ? match.image_url : (item.imageUrl || null);
         await client.query(
           `UPDATE products
            SET name = $1, description = $2, price = $3, category_id = $4, labels = $5,

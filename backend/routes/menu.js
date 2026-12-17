@@ -22,4 +22,15 @@ router.post('/sync', verifyToken, isAdmin, asyncHandler(async (req, res) => {
   }
 }));
 
+// Щоденне оновлення меню на Vercel (crons у vercel.json).
+// Vercel сам додає заголовок Authorization: Bearer <CRON_SECRET>, сторонні запити відхиляємо.
+router.get('/cron', asyncHandler(async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  const stats = await importMenu();
+  res.json({ message: 'Меню оновлено з choiceqr', stats });
+}));
+
 module.exports = router;
