@@ -3,8 +3,9 @@ require('dotenv').config();
 
 // На хостингу база задається одним рядком DATABASE_URL (Neon дає його готовим),
 // локально — окремими DB_HOST, DB_PORT тощо
+// sslmode=require pg і так перевіряє як verify-full, але щоразу пише про це попередження в лог
 const connectionConfig = () => (process.env.DATABASE_URL
-  ? { connectionString: process.env.DATABASE_URL }
+  ? { connectionString: process.env.DATABASE_URL.replace(/sslmode=(prefer|require|verify-ca)\b/, 'sslmode=verify-full') }
   : {
     host: process.env.DB_HOST,
     port: process.env.DB_PORT,

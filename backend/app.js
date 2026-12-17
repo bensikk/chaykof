@@ -5,6 +5,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const { usesBlobStorage } = require('./services/images');
+const { HttpError } = require('./utils/http');
 
 // База: або один рядок DATABASE_URL (хостинг, наприклад Neon), або окремі DB_* (локально)
 const REQUIRED_ENV = process.env.DATABASE_URL
@@ -43,11 +44,11 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
-// Текст помилки показуємо лише для очікуваних помилок (4xx).
-// Деталі внутрішніх помилок (500) пишемо тільки в лог сервера.
+// Текст показуємо для очікуваних помилок: 4xx і наших HttpError (наприклад, «сховище не підключене»).
+// Деталі непередбачених помилок пишемо тільки в лог сервера.
 app.use((err, req, res, next) => {
   const status = err.status || err.statusCode || 500;
-  if (status >= 500) {
+  if (status >= 500 && !(err instanceof HttpError)) {
     console.error(err);
     return res.status(500).json({ error: 'Внутрішня помилка сервера' });
   }
