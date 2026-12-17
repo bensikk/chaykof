@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { useOrdersEnabled } from '../hooks/useCafeInfo';
 import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/Auth.css';
 
 export default function Login() {
+  const ordersEnabled = useOrdersEnabled();
   const { login } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
@@ -17,8 +19,10 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await login(username, password);
-      navigate('/');
+      const { user } = await login(username, password);
+      // Персонал одразу потрапляє у свою панель
+      const home = { admin: '/admin', manager: '/manager' };
+      navigate(home[user?.role] || '/');
     } catch (err) {
       setError(err.response?.status === 401 ? 'Невірний логін або пароль' : (err.response?.data?.error || 'Не вдалося увійти'));
     } finally {
@@ -72,9 +76,11 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="auth-link">
-          Немаєте обліку? <Link to="/register">Реєстрація</Link>
-        </p>
+        {ordersEnabled && (
+          <p className="auth-link">
+            Немаєте обліку? <Link to="/register">Реєстрація</Link>
+          </p>
+        )}
 
       </div>
     </div>

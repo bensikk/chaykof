@@ -3,6 +3,7 @@ const pool = require('../config/database');
 const { withTransaction } = require('../config/database');
 const { verifyToken, isManagerOrAdmin } = require('../middleware/auth');
 const { HttpError, asyncHandler, toPositiveInt, parseId } = require('../utils/http');
+const { ordersEnabled } = require('../config/features');
 
 const router = express.Router();
 
@@ -95,6 +96,9 @@ const resolveItem = async (client, { productId, variantId, quantity }) => {
 
 // Створення замовлення
 router.post('/', verifyToken, asyncHandler(async (req, res) => {
+  if (!ordersEnabled) {
+    throw new HttpError(403, 'Онлайн-замовлення зараз вимкнені');
+  }
   const { order_type, table_number } = req.body;
   const items = parseItems(req.body.items);
 

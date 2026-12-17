@@ -405,3 +405,43 @@
 .photo-add {
   white-space: nowrap;
 }
+
+.cafe-info-editor {
+  margin-bottom: 24px;
+}
+
+.cafe-info-form {
+  margin-top: 16px;
+}
+
+.cafe-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0 20px;
+}
+
+.work-time-editor {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 20px;
+}
+
+.work-time-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.work-time-row .label-checkbox {
+  min-width: 140px;
+}
+
+.work-time-row input[type="time"] {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  color-scheme: dark;
+}

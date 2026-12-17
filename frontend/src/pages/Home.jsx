@@ -53,7 +53,7 @@ export default function Home() {
 
       {/* Call to Action */}
       <section className="cta">
-        <h2>Готові до замовлення?</h2>
+        <h2>Зазирніть у наше меню</h2>
         <Link to="/menu" className="btn btn-primary btn-large">
           Перейти в меню
         </Link>

@@ -1,10 +1,12 @@
 import React from 'react';
 import { useCart } from '../context/CartContext';
+import { useOrdersEnabled } from '../hooks/useCafeInfo';
 import { PRODUCT_LABELS } from '../constants/labels';
 import '../styles/ProductCard.css';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
+  const ordersEnabled = useOrdersEnabled();
   const [quantity, setQuantity] = React.useState(1);
   const [imageFailed, setImageFailed] = React.useState(false);
   const isAvailable = product.available !== false;
@@ -89,6 +91,8 @@ export default function ProductCard({ product }) {
             <span className="price">{selectedVariant?.price ?? product.price} ₴</span>
           </div>
           
+          {ordersEnabled && (
+          <>
           <div className="quantity-section">
             <button 
               className="qty-btn"
@@ -117,6 +121,8 @@ export default function ProductCard({ product }) {
           <button className="add-to-cart-btn" onClick={handleAddToCart} disabled={!isAvailable}>
             {isAvailable ? 'До кошика' : 'Недоступно'}
           </button>
+          </>
+          )}
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import api, { getErrorMessage } from '../api/client';
 import { useRequireRole } from '../context/AuthContext';
 import usePolling from '../hooks/usePolling';
+import { useOrdersEnabled } from '../hooks/useCafeInfo';
 import FeedbackList from '../components/FeedbackList';
 import { ORDER_STATUSES } from '../constants/labels';
 import { unlockSound, playBeep } from '../utils/beep';
@@ -12,6 +13,7 @@ const FEEDBACK_REFRESH_MS = 30000;
 
 export default function ManagerPanel() {
   const allowed = useRequireRole('manager', 'admin');
+  const ordersEnabled = useOrdersEnabled();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -55,7 +57,7 @@ export default function ManagerPanel() {
       .catch((err) => console.error('Error fetching feedback:', err));
   };
 
-  usePolling(fetchOrders, ORDERS_REFRESH_MS, allowed);
+  usePolling(fetchOrders, ORDERS_REFRESH_MS, allowed && ordersEnabled);
   usePolling(fetchFeedback, FEEDBACK_REFRESH_MS, allowed);
 
   // Кількість замовлень, що чекають, видно у вкладці браузера
@@ -141,6 +143,16 @@ export default function ManagerPanel() {
   const totalPages = Math.ceil(filteredOrders.length / ordersPerPage);
 
   if (!allowed) return null;
+
+  // Без онлайн-замовлень панель показує лише відгуки гостей
+  if (!ordersEnabled) {
+    return (
+      <div className="manager-panel">
+        <h1>💬 Відгуки гостей</h1>
+        <FeedbackList feedback={feedback} onMarkRead={markFeedbackRead} />
+      </div>
+    );
+  }
 
   return (
     <div className="manager-panel">

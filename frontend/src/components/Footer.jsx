@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import useCafeInfo from '../hooks/useCafeInfo';
 import '../styles/Footer.css';
 
@@ -60,6 +61,7 @@ export default function Footer() {
 
       <div className="footer-bottom">
         <p>&copy; {new Date().getFullYear()} Сімейне кафе CHAYKOF & LOFT BAR. Усі права захищені.</p>
+        <Link to="/login" className="footer-staff-link">Вхід для персоналу</Link>
       </div>
     </footer>
   );

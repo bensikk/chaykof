@@ -3,6 +3,7 @@ import api, { getErrorMessage } from '../api/client';
 import { useRequireRole } from '../context/AuthContext';
 import { PRODUCT_LABELS } from '../constants/labels';
 import ProductPhotoCell from '../components/ProductPhotoCell';
+import CafeInfoEditor from '../components/CafeInfoEditor';
 import '../styles/AdminPanel.css';
 
 export default function AdminPanel() {
@@ -257,6 +258,8 @@ export default function AdminPanel() {
             : 'Меню ще не імпортувалось з choiceqr'}
         </span>
       </div>
+
+      <CafeInfoEditor />
 
       {showForm && (
         <form className="product-form" onSubmit={handleSubmit}>

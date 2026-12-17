@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
 const { verifyToken } = require('../middleware/auth');
 const { HttpError, asyncHandler } = require('../utils/http');
+const { ordersEnabled } = require('../config/features');
 
 const router = express.Router();
 
@@ -24,7 +25,11 @@ const phoneDigits = (value) => {
 };
 
 // Реєстрація
+// Акаунти гостям потрібні лише для замовлень
 router.post('/register', asyncHandler(async (req, res) => {
+  if (!ordersEnabled) {
+    throw new HttpError(403, 'Реєстрація зараз недоступна');
+  }
   const { password } = req.body;
   const username = req.body.username?.trim();
   const name = req.body.name?.trim();

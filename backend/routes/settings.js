@@ -1,6 +1,8 @@
 const express = require('express');
 const pool = require('../config/database');
-const { asyncHandler } = require('../utils/http');
+const { verifyToken, isAdmin } = require('../middleware/auth');
+const { HttpError, asyncHandler } = require('../utils/http');
+const { ordersEnabled } = require('../config/features');
 
 const router = express.Router();
 
@@ -42,11 +44,84 @@ const getOpenStatus = (info) => {
   return { openNow, today: today?.active ? { from: today.from, till: today.till } : null };
 };
 
+// cafe_info оновлює імпорт з choiceqr, cafe_info_admin — адмін.
+// Те, що вписав адмін, важливіше: імпорт його не перезапише.
+const loadSettings = async () => {
+  const result = await pool.query(
+    "SELECT key, value FROM settings WHERE key IN ('cafe_info', 'cafe_info_admin')"
+  );
+  const byKey = Object.fromEntries(result.rows.map((r) => [r.key, r.value || {}]));
+  return { imported: byKey.cafe_info || {}, admin: byKey.cafe_info_admin || {} };
+};
+
+const TEXT_FIELDS = { name: 120, phone: 40, address: 300, wifi: 120 };
+const URL_FIELDS = ['mapUrl', 'instagram', 'facebook'];
+const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Порожнє поле означає «брати з choiceqr»
+const parseAdminInfo = (body = {}) => {
+  const info = {};
+
+  for (const [field, maxLength] of Object.entries(TEXT_FIELDS)) {
+    const value = typeof body[field] === 'string' ? body[field].trim() : '';
+    if (value.length > maxLength) {
+      throw new HttpError(400, `Поле «${field}» задовге (максимум ${maxLength} символів)`);
+    }
+    if (value) info[field] = value;
+  }
+
+  for (const field of URL_FIELDS) {
+    const value = typeof body[field] === 'string' ? body[field].trim() : '';
+    if (!value) continue;
+    if (!/^https?:\/\/\S+$/.test(value) || value.length > 500) {
+      throw new HttpError(400, `Посилання «${field}» має починатися з http:// або https://`);
+    }
+    info[field] = value;
+  }
+
+  if (body.workTime != null) {
+    if (!Array.isArray(body.workTime) || body.workTime.length !== 7) {
+      throw new HttpError(400, 'Графік роботи має містити 7 днів');
+    }
+    const days = new Set();
+    info.workTime = body.workTime.map((d) => {
+      const day = Number(d?.day);
+      if (!Number.isInteger(day) || day < 0 || day > 6 || days.has(day)) {
+        throw new HttpError(400, 'Невірний день у графіку роботи');
+      }
+      days.add(day);
+      const active = Boolean(d.active);
+      if (active && (!TIME_REGEX.test(d.from) || !TIME_REGEX.test(d.till))) {
+        throw new HttpError(400, 'Час роботи вкажіть у форматі ГГ:ХХ');
+      }
+      return { day, active, from: active ? d.from : null, till: active ? d.till : null };
+    });
+  }
+
+  return info;
+};
+
 // Інформація про кафе: контакти, Wi-Fi, години роботи і чи відкрито зараз
 router.get('/cafe', asyncHandler(async (req, res) => {
-  const result = await pool.query("SELECT value FROM settings WHERE key = 'cafe_info'");
-  const info = { ...DEFAULT_CAFE_INFO, ...(result.rows[0]?.value || {}) };
-  res.json({ ...info, ...getOpenStatus(info) });
+  const { imported, admin } = await loadSettings();
+  const info = { ...DEFAULT_CAFE_INFO, ...imported, ...admin };
+  res.json({ ...info, ...getOpenStatus(info), ordersEnabled });
+}));
+
+// Для форми в адмінці: що вписав адмін і що прийшло з choiceqr
+router.get('/cafe/admin', verifyToken, isAdmin, asyncHandler(async (req, res) => {
+  const { imported, admin } = await loadSettings();
+  res.json({ admin, imported: { ...DEFAULT_CAFE_INFO, ...imported } });
+}));
+
+router.put('/cafe', verifyToken, isAdmin, asyncHandler(async (req, res) => {
+  const info = parseAdminInfo(req.body);
+  await pool.query(
+    `INSERT INTO settings (key, value, updated_at) VALUES ('cafe_info_admin', $1, CURRENT_TIMESTAMP)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+    [JSON.stringify(info)]
+  );
+  res.json({ message: 'Інформацію збережено', admin: info });
 }));
 
 module.exports = router;

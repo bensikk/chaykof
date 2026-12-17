@@ -64,3 +64,10 @@
 .footer-section .footer-status.closed {
   color: #ef4444;
 }
+
+.footer-bottom .footer-staff-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: #6b7280;
+  font-size: 0.8rem;
+}

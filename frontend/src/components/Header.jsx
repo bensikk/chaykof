@@ -2,12 +2,15 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useOrdersEnabled } from '../hooks/useCafeInfo';
 import logo from '../assets/logo.svg';
 import '../styles/Header.css';
 
 export default function Header() {
   const { user, logout } = useAuth();
   const { cart } = useCart();
+  const ordersEnabled = useOrdersEnabled();
+  const isStaff = user?.role === 'manager' || user?.role === 'admin';
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   const toggleMenu = () => setMenuOpen(prev => !prev);
@@ -37,22 +40,26 @@ export default function Header() {
           <nav className="nav">
             <Link to="/" className="nav-link" onClick={closeMenu}>Головна</Link>
             <Link to="/menu" className="nav-link" onClick={closeMenu}>Меню</Link>
-            {user && (
+            {user && ordersEnabled && (
               <Link to="/orders" className="nav-link" onClick={closeMenu}>Мої замовлення</Link>
             )}
             <Link to="/feedback" className="nav-link" onClick={closeMenu}>Відгук</Link>
             {user?.role === 'admin' && (
               <Link to="/admin" className="nav-link admin-link" onClick={closeMenu}>🔧 Адмін</Link>
             )}
-            {(user?.role === 'manager' || user?.role === 'admin') && (
-              <Link to="/manager" className="nav-link manager-link" onClick={closeMenu}>👨‍💼 Менеджер</Link>
+            {isStaff && (
+              <Link to="/manager" className="nav-link manager-link" onClick={closeMenu}>
+                {ordersEnabled ? '👨‍💼 Менеджер' : '💬 Відгуки гостей'}
+              </Link>
             )}
           </nav>
 
           <div className="header-actions">
-            <Link to="/cart" className="cart-link" onClick={closeMenu}>
-              🛒 Кошик ({cart.reduce((sum, item) => sum + item.quantity, 0)})
-            </Link>
+            {ordersEnabled && (
+              <Link to="/cart" className="cart-link" onClick={closeMenu}>
+                🛒 Кошик ({cart.reduce((sum, item) => sum + item.quantity, 0)})
+              </Link>
+            )}
 
             {user ? (
               <div className="user-menu">
@@ -61,7 +68,7 @@ export default function Header() {
                   Вихід
                 </button>
               </div>
-            ) : (
+            ) : ordersEnabled && (
               <div className="auth-links">
                 <Link to="/login" className="btn btn-secondary" onClick={closeMenu}>Вхід</Link>
                 <Link to="/register" className="btn btn-primary" onClick={closeMenu}>Реєстрація</Link>
