@@ -1,200 +1,97 @@
-# 🏠 Сімейне кафе CHAYKOF & LOFT BAR - Веб-сайт
+# CHAYKOF & LOFT BAR — сайт кафе
 
-Сучасний, повнофункціональний веб-сайт для сімейного кафе з адмін-панеллю для управління меню.
+Сайт сімейного кафе: меню з категоріями, кошик, замовлення «з собою» або «в кафе», адмін-панель для товарів і панель менеджера для замовлень.
 
-## 📋 Структура проекту
+- **frontend/** — React 18 + Vite + React Router
+- **backend/** — Node.js + Express, JWT-авторизація, завантаження фото (multer)
+- **database/** — SQL-скрипти для PostgreSQL
 
-```
-chaycof/
-├── frontend/          # React + Vite додаток
-├── backend/           # Node.js/Express API
-├── database/          # SQL скрипти
-├── DATABASE_SETUP.md  # Інструкції налаштування БД
-└── README.md
-```
+## Перший запуск
 
-## 🚀 Швидкий старт
-
-### 1. Налаштування бази даних
-
-**Простий спосіб:**
-```bash
-# Створіть базу даних chaykof_db в PostgreSQL
-# Потім запустіть головний скрипт:
-cd backend
-node -e "const pool = require('./config/database'); const fs = require('fs'); const sql = fs.readFileSync('../database/setup.sql', 'utf8'); pool.query(sql).then(() => { console.log('✅ Database ready!'); process.exit(0); });"
-```
-
-Це створить:
-- Всі таблиці
-- 3 тестові акаунти (admin/manager/user)
-- 19 категорій товарів
-
-**Детальні інструкції:** [database/README.md](./database/README.md)
-
-### 2. Встановлення Backend
+Потрібні Node.js 18+ і PostgreSQL.
 
 ```bash
-cd backend
-npm install
+# 1. Залежності
+cd backend && npm install
+cd ../frontend && npm install
+
+# 2. Налаштування: скопіюйте приклад і впишіть пароль від PostgreSQL та JWT_SECRET
+cd ../backend
 cp .env.example .env
-# Відредагуйте .env з вашими параметрами БД
-npm run dev
+
+# 3. База даних
+npm run db:create   # створює базу DB_NAME, якщо її ще немає
+npm run db:setup    # таблиці, тестові акаунти і 19 категорій
+npm run db:seed     # товари меню (необов'язково)
 ```
 
-Backend запуститься на `http://localhost:5000`
+> `db:setup` видаляє всі таблиці й створює їх наново, а `db:seed` замінює всі товари.
+> Для бази, у якій уже є дані, використовуйте `npm run db:migrate`: він оновлює структуру і зберігає дані.
 
-### 3. Встановлення Frontend
+## Запуск
+
+Два термінали:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+cd backend && npm run dev     # API на http://localhost:5000
 ```
-
-Frontend запуститься на `http://localhost:3000`
-
-## 👥 Демо-акаунти
-
-### Адміністратор
-- Логін: `admin`
-- Пароль: `password`
-- Роль: `admin`
-
-### Користувач
-- Логін: `user`
-- Пароль: `password`
-- Роль: `user`
-
-## 📚 Функціональність
-
-### Для користувачів
-- ✅ Перегляд меню з категоріями
-- ✅ Послуги товарів з фото та описом
-- ✅ Додавання товарів до кошика
-- ✅ Оформлення замовлення
-- ✅ Перегляд історії замовлень
-
-### Для адміністраторів
-- ✅ Додавання, редагування, видалення товарів
-- ✅ Управління категоріями
-- ✅ Перегляд всіх замовлень
-- ✅ Контроль доступності товарів
-
-## 🗄️ База даних
-
-### Таблиці
-- `users` - користувачі з ролями
-- `categories` - категорії меню
-- `products` - товари з фото та описом
-- `orders` - замовлення користувачів
-- `order_items` - деталі замовлень
-
-### Ролі
-- `admin` - повний доступ до адмін-панелі
-- `user` - звичайний користувач
-
-## 🛠️ Технологічний стек
-
-### Frontend
-- React 18
-- Vite
-- React Router
-- Axios
-- CSS3
-
-### Backend
-- Node.js
-- Express
-- PostgreSQL
-- JWT токени
-- bcrypt для хеширування паролів
-
-## 📝 API Endpoints
-
-### Аутентифікація
-```
-POST   /api/auth/register      - Реєстрація
-POST   /api/auth/login         - Вхід
-GET    /api/auth/profile       - Профіль користувача
-```
-
-### Товари
-```
-GET    /api/products           - Усі товари
-GET    /api/products/:id       - Один товар
-POST   /api/products           - Додати (адмін)
-PUT    /api/products/:id       - Редагувати (адмін)
-DELETE /api/products/:id       - Видалити (адмін)
-```
-
-### Категорії
-```
-GET    /api/categories         - Усі категорії
-GET    /api/categories/:id     - Категорія з товарами
-```
-
-### Замовлення
-```
-POST   /api/orders             - Створити замовлення
-GET    /api/orders             - Замовлення користувача
-GET    /api/orders/:id         - Одне замовлення
-```
-
-## 🔐 Безпека
-
-- JWT токени для аутентифікації
-- Bcrypt для хеширування паролів
-- Перевірка ролей на кожне редагування
-- CORS конфігурація
-
-## 📱 Адаптивний дизайн
-
-Сайт повністю адаптивний для:
-- 📱 Мобільних пристроїв
-- 📱 Планшетів
-- 💻 Комп'ютерів
-
-## 🎨 Кольорова схема
-
-- Основна: #8B4513 (коричневий)
-- Вторинна: #A0522D (світліший коричневий)
-- Акцент: #D2691E (персиковий)
-
-## 🐛 Розробка
-
-### Запуск у режимі розробки
 
 ```bash
-# Terminal 1 - Backend
-cd backend && npm run dev
-
-# Terminal 2 - Frontend
-cd frontend && npm run dev
+cd frontend && npm run dev    # сайт на http://localhost:5173
 ```
 
-### Будування для виробництва
+Vite пересилає запити `/api` та `/uploads` на бекенд. Тому з телефона в тій самій Wi-Fi мережі сайт відкривається за адресою `http://<IP комп'ютера>:5173`.
 
-```bash
-# Frontend
-cd frontend && npm run build
+## Тестові акаунти
 
-# Backend готовий до запуску як є
-```
+Пароль у всіх: `password`
 
-## 📞 Контакти кафе
+| Логін     | Роль         | Сторінка   |
+|-----------|--------------|------------|
+| `admin`   | адміністратор | `/admin`   |
+| `manager` | менеджер      | `/manager` |
+| `user`    | покупець      | —          |
 
-- 📍 вулиця Центральна, Сахновщина, Харківська область
-- 📞 0962596128
-- 🕐 Пн-Нд: 07:45 - 22:00
-- 📱 Instagram: [@chaykof_official](https://www.instagram.com/chaykof_official/)
-- 👍 Facebook: [CHAYKOF](https://www.facebook.com/profile.php?id=100051160608109)
+Увійти можна і за логіном, і за номером телефону.
 
-## 📄 Ліцензія
+## API
 
-Цей проект розроблений для сімейного кафе CHAYKOF & LOFT BAR.
+| Метод  | Шлях                        | Доступ          |
+|--------|-----------------------------|-----------------|
+| POST   | `/api/auth/register`        | усі             |
+| POST   | `/api/auth/login`           | усі             |
+| GET    | `/api/auth/profile`         | користувач      |
+| GET    | `/api/categories`           | усі             |
+| GET    | `/api/categories/:id`       | усі             |
+| GET    | `/api/products`             | усі (`?category=`, `?available=true`) |
+| GET    | `/api/products/:id`         | усі             |
+| POST   | `/api/products`             | адмін           |
+| PUT    | `/api/products/:id`         | адмін           |
+| DELETE | `/api/products/:id`         | адмін           |
+| POST   | `/api/products/upload`      | адмін (фото)    |
+| POST   | `/api/orders`               | користувач      |
+| GET    | `/api/orders`               | користувач (свої) |
+| GET    | `/api/orders/:id`           | користувач (своє) |
+| GET    | `/api/orders/all`           | менеджер, адмін |
+| PATCH  | `/api/orders/:id/status`    | менеджер, адмін |
 
----
+Як працюють кошик, ціни і видалення товарів:
 
-**Версія:** 1.0.0  
-**Останнє оновлення:** Січень 2025
+- Кошик зберігається в браузері (localStorage). На сервер він потрапляє лише при оформленні замовлення.
+- Ціну замовлення рахує сервер за цінами з бази. Кількість кожної позиції — від 1 до 99.
+- Якщо товар уже є в замовленнях, при видаленні він не зникає з бази, а стає недоступним. Так історія замовлень лишається цілою.
+
+## База даних
+
+Таблиці: `users`, `categories`, `products`, `product_variants` (порції/грамовка з ціною), `orders`, `order_items`.
+
+Файли в `database/`:
+
+- `setup.sql` — уся структура з нуля і тестові дані
+- `add_products.sql` — меню кафе
+- `migrate_*.sql` — оновлення старих баз; повторний запуск безпечний, `npm run db:migrate` запускає всі
+
+## Контакти кафе
+
+вулиця Центральна, Сахновщина, Харківська область · 0962596128 · Пн–Нд 07:45–22:00
+[Instagram](https://www.instagram.com/chaykof_official/) · [Facebook](https://www.facebook.com/profile.php?id=100051160608109)

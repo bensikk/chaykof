@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import API_BASE_URL from '../config/api';
+import api, { getErrorMessage } from '../api/client';
+import { useRequireRole } from '../context/AuthContext';
 import '../styles/AdminPanel.css';
 
 export default function AdminPanel() {
-  const { user, token } = useAuth();
-  const navigate = useNavigate();
+  const allowed = useRequireRole('admin');
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -25,19 +22,15 @@ export default function AdminPanel() {
   });
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
-      navigate('/');
-      return;
+    if (allowed) {
+      fetchProducts();
+      fetchCategories();
     }
-    fetchProducts();
-    fetchCategories();
-  }, [user, navigate]);
+  }, [allowed]);
 
   const fetchProducts = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/products`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.get('/products');
       setProducts(response.data);
     } catch (err) {
       console.error('Error fetching products:', err);
@@ -46,13 +39,11 @@ export default function AdminPanel() {
 
   const fetchCategories = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/categories`);
+      const response = await api.get('/categories');
       setCategories(response.data);
       if (response.data.length > 0) {
         setSelectedCategory(response.data[0].id);
-        if (!formData.category_id) {
-          setFormData(prev => ({ ...prev, category_id: response.data[0].id }));
-        }
+        setFormData(prev => prev.category_id ? prev : { ...prev, category_id: response.data[0].id });
       }
     } catch (err) {
       console.error('Error fetching categories:', err);
@@ -103,21 +94,16 @@ export default function AdminPanel() {
       if (imageFile) {
         const uploadData = new FormData();
         uploadData.append('image', imageFile);
-        console.log('Uploading image file:', imageFile.name);
-        const uploadRes = await axios.post(`${API_BASE_URL}/products/upload`, uploadData, {
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' }
-        });
-        // Зберігаємо тільки відносний шлях у БД
+        const uploadRes = await api.post('/products/upload', uploadData);
+        // У БД зберігаємо відносний шлях /uploads/...
         imageUrl = uploadRes.data.url;
-        console.log('Image uploaded, URL:', imageUrl);
-        // Оновлюємо формData з новою URL
         setFormData(prev => ({ ...prev, image_url: imageUrl }));
-        // Очищуємо imageFile після успішної загрузки
         setImageFile(null);
       }
 
       const fallbackPrice = formData.price ? Number(formData.price) : 0;
       const preparedVariants = variants.map(v => ({
+        id: v.id ?? null,
         label: v.label || 'Варіант',
         grams: v.grams ? Number(v.grams) : null,
         price: v.price ? Number(v.price) : fallbackPrice,
@@ -125,33 +111,33 @@ export default function AdminPanel() {
       }));
 
       const payload = { ...formData, image_url: imageUrl, variants: preparedVariants };
-      console.log('Submitting payload:', payload);
 
       if (editingId) {
-        console.log('Updating product:', editingId);
-        await axios.put(`${API_BASE_URL}/products/${editingId}`, payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        await api.put(`/products/${editingId}`, payload);
         alert('Товар оновлено!');
       } else {
-        console.log('Creating new product');
-        await axios.post(`${API_BASE_URL}/products`, payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        await api.post('/products', payload);
         alert('Товар додано!');
       }
       resetForm();
       fetchProducts();
     } catch (err) {
-      console.error('Submit error:', err.response?.data || err.message);
-      alert('Помилка: ' + (err.response?.data?.error || err.message));
+      alert('Помилка: ' + getErrorMessage(err));
     }
   };
 
   const handleEdit = (product) => {
-    setFormData(product);
+    setFormData({
+      name: product.name,
+      description: product.description || '',
+      price: product.price,
+      category_id: product.category_id,
+      image_url: product.image_url || '',
+      available: product.available
+    });
     const productVariants = Array.isArray(product.variants) && product.variants.length > 0
       ? product.variants.map(v => ({
+          id: v.id,
           label: v.label,
           grams: v.grams ?? '',
           price: v.price,
@@ -162,21 +148,17 @@ export default function AdminPanel() {
     setImageFile(null);
     setEditingId(product.id);
     setShowForm(true);
-    
-    // Автоматический скролл наверх
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (id) => {
     if (window.confirm('Ви впевнені?')) {
       try {
-        await axios.delete(`${API_BASE_URL}/products/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        alert('Товар видалено!');
+        const response = await api.delete(`/products/${id}`);
+        alert(response.data.message);
         fetchProducts();
       } catch (err) {
-        alert('Помилка: ' + err.message);
+        alert('Помилка: ' + getErrorMessage(err));
       }
     }
   };
@@ -198,10 +180,12 @@ export default function AdminPanel() {
 
   const previewImage = imageFile ? URL.createObjectURL(imageFile) : (formData.image_url || '');
   
-  // Фильтруем товары по выбранной категории
+  // Товари обраної категорії
   const filteredProducts = selectedCategory
     ? products.filter(p => p.category_id === selectedCategory)
     : products;
+
+  if (!allowed) return null;
 
   return (
     <div className="admin-panel">

@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/Auth.css';
+
+const PHONE_REGEX = /^\+380\d{9}$/;
+
+// 0XXXXXXXXX -> +380XXXXXXXXX
+const normalizePhone = (value) => {
+  const trimmed = value.trim();
+  return /^0\d{9}$/.test(trimmed) ? `+38${trimmed}` : trimmed;
+};
 
 export default function Register() {
   const { register } = useAuth();
@@ -14,17 +22,8 @@ export default function Register() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const normalizePhone = (value) => {
-    const trimmed = value.trim();
-    if (/^0\d{9}$/.test(trimmed)) {
-      return `+38${trimmed}`;
-    }
-    return trimmed;
-  };
-
   const validate = ({ usernameValue, nameValue, phoneValue, passwordValue }) => {
     const nextErrors = {};
-    const phoneRegex = /^(\+380\d{9}|0\d{9})$/;
 
     if (!usernameValue.trim()) {
       nextErrors.username = "Поле 'Логін' обов'язкове";
@@ -38,7 +37,7 @@ export default function Register() {
 
     if (!phoneValue.trim()) {
       nextErrors.phone = "Поле 'Номер телефону' обов'язкове";
-    } else if (!phoneRegex.test(normalizedPhoneValue)) {
+    } else if (!PHONE_REGEX.test(normalizedPhoneValue)) {
       nextErrors.phone = 'Введіть коректний номер: +380XXXXXXXXX або 0XXXXXXXXX';
     }
 
@@ -66,46 +65,26 @@ export default function Register() {
   };
   const isPasswordValid = password.length >= 6;
   const normalizedPhone = normalizePhone(phone);
-  const isPhoneValid = /^(\+380\d{9}|0\d{9})$/.test(normalizedPhone);
+  const isPhoneValid = PHONE_REGEX.test(normalizedPhone);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    // Перевірка валідності
-    if (!username.trim()) {
-      setError('Будь ласка, введіть логін');
-      return;
-    }
-    if (!name.trim()) {
-      setError('Будь ласка, введіть ім\'я');
-      return;
-    }
-    if (!isPhoneValid) {
-      setError('Формат номера: +380XXXXXXXXX або 0XXXXXXXXX (10 цифр)');
-      return;
-    }
-    if (!isPasswordValid) {
-      setError('Пароль не відповідає вимогам безпеки');
+    const errors = validate({
+      usernameValue: username,
+      nameValue: name,
+      phoneValue: phone,
+      passwordValue: password
+    });
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
     setLoading(true);
     try {
-      const errors = validate({
-        usernameValue: username,
-        nameValue: name,
-        phoneValue: phone,
-        passwordValue: password
-      });
-
-      setFieldErrors(errors);
-
-      if (Object.keys(errors).length > 0) {
-        setLoading(false);
-        return;
-      }
-      await register(username, password, name, normalizedPhone);
+      await register({ username: username.trim(), password, name: name.trim(), phone: normalizedPhone });
       alert('Реєстрація успішна! Тепер увійдіть.');
       navigate('/login');
     } catch (err) {
@@ -214,7 +193,7 @@ export default function Register() {
         </form>
 
         <p className="auth-link">
-          Вже маєте обліку? <a href="/login">Вхід</a>
+          Вже маєте обліку? <Link to="/login">Вхід</Link>
         </p>
       </div>
     </div>

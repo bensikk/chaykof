@@ -1,13 +1,14 @@
 import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
-import API_BASE_URL from '../config/api';
+import api, { getErrorMessage } from '../api/client';
 import '../styles/Cart.css';
 
 export default function Cart() {
   const { cart, removeFromCart, updateQuantity, clearCart, getTotalPrice } = useCart();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [loading, setLoading] = React.useState(false);
   const [orderType, setOrderType] = React.useState('takeaway');
   const [tableNumber, setTableNumber] = React.useState('');
@@ -15,8 +16,7 @@ export default function Cart() {
 
   const handleCheckout = async () => {
     if (!user) {
-      alert('Будь ласка, зареєструйтесь або увійдіть, щоб оформити замовлення');
-      window.location.href = '/register';
+      navigate('/login');
       return;
     }
 
@@ -30,16 +30,15 @@ export default function Cart() {
     try {
       const items = cart.map(item => ({
         product_id: item.id,
-        variant_id: item.variant?.id,
+        // Без варіанта сервер візьме варіант за замовчуванням
+        variant_id: Number.isInteger(item.variant?.id) ? item.variant.id : null,
         quantity: item.quantity
       }));
 
-      await axios.post(`${API_BASE_URL}/orders`, {
+      await api.post('/orders', {
         items,
         order_type: orderType,
         table_number: orderType === 'dine_in' ? tableNumber.trim() : null
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
       });
 
       alert('Замовлення успішно створено!');
@@ -47,7 +46,7 @@ export default function Cart() {
       setTableNumber('');
       setOrderType('takeaway');
     } catch (err) {
-      alert('Помилка при оформленні замовлення: ' + err.message);
+      setOrderError(getErrorMessage(err, 'Не вдалося оформити замовлення'));
     } finally {
       setLoading(false);
     }
@@ -59,7 +58,7 @@ export default function Cart() {
         <h1>🛒 Ваш кошик</h1>
         <div className="empty-cart">
           <p>Кошик порожній</p>
-          <a href="/menu" className="btn btn-primary">Перейти в меню</a>
+          <Link to="/menu" className="btn btn-primary">Перейти в меню</Link>
         </div>
       </div>
     );
@@ -155,9 +154,9 @@ export default function Cart() {
           <button 
             className="btn btn-primary btn-block"
             onClick={handleCheckout}
-            disabled={loading || !user}
+            disabled={loading}
           >
-            {!user ? 'Увійдіть/Зареєструйтесь для замовлення' : (loading ? 'Обробка...' : 'Оформити замовлення')}
+            {!user ? 'Увійдіть, щоб оформити замовлення' : (loading ? 'Обробка...' : 'Оформити замовлення')}
           </button>
 
           <button 

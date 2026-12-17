@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import API_BASE_URL from '../config/api';
+import api, { getErrorMessage } from '../api/client';
+import { useRequireRole } from '../context/AuthContext';
 import '../styles/ManagerPanel.css';
 
 export default function ManagerPanel() {
-  const { user, token } = useAuth();
-  const navigate = useNavigate();
+  const allowed = useRequireRole('manager', 'admin');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -17,37 +14,29 @@ export default function ManagerPanel() {
   const ordersPerPage = 10;
 
   useEffect(() => {
-    if (user?.role !== 'manager' && user?.role !== 'admin') {
-      navigate('/');
-      return;
+    if (allowed) {
+      fetchOrders();
     }
-    fetchOrders();
-  }, [user, navigate]);
+  }, [allowed]);
 
   const fetchOrders = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/orders/all`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.get('/orders/all');
       setOrders(response.data);
-      setLoading(false);
     } catch (err) {
       console.error('Error fetching orders:', err);
+    } finally {
       setLoading(false);
     }
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
     try {
-      await axios.patch(
-        `${API_BASE_URL}/orders/${orderId}/status`,
-        { status: newStatus },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await api.patch(`/orders/${orderId}/status`, { status: newStatus });
       alert('Статус замовлення оновлено!');
       fetchOrders();
     } catch (err) {
-      alert('Помилка: ' + err.response?.data?.error || err.message);
+      alert('Помилка: ' + getErrorMessage(err));
     }
   };
 
@@ -87,7 +76,7 @@ export default function ManagerPanel() {
     const dateMatch = filterByDate(order);
     const searchMatch = searchTerm === '' || 
       order.id.toString().includes(searchTerm) ||
-      order.user_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (order.user_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (order.user_login || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (order.user_phone || '').toLowerCase().includes(searchTerm.toLowerCase());
     
@@ -98,6 +87,8 @@ export default function ManagerPanel() {
   const indexOfFirstOrder = indexOfLastOrder - ordersPerPage;
   const currentOrders = filteredOrders.slice(indexOfFirstOrder, indexOfLastOrder);
   const totalPages = Math.ceil(filteredOrders.length / ordersPerPage);
+
+  if (!allowed) return null;
 
   return (
     <div className="manager-panel">

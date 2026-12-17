@@ -1,53 +1,40 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
-import API_BASE_URL from '../config/api';
+import { useNavigate } from 'react-router-dom';
+import api from '../api/client';
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
-  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  // Поки перевіряємо збережений токен, ще невідомо, хто увійшов
+  const [loading, setLoading] = useState(Boolean(token));
 
   useEffect(() => {
-    if (token) {
-      verifyToken();
-    } else {
+    if (!token) {
       setLoading(false);
+      return;
     }
+
+    api.get('/auth/profile')
+      .then((response) => setUser(response.data))
+      .catch((err) => {
+        console.error('Token verification failed:', err);
+        logout();
+      })
+      .finally(() => setLoading(false));
   }, [token]);
 
-  const verifyToken = async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/auth/profile`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setUser(response.data);
-    } catch (err) {
-      console.error('Token verification failed:', err);
-      localStorage.removeItem('token');
-      setToken(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const login = async (username, password) => {
-    const loginValue = username?.trim() || '';
-    const response = await axios.post(`${API_BASE_URL}/auth/login`, { username: loginValue, password });
+    const response = await api.post('/auth/login', { username: username.trim(), password });
     localStorage.setItem('token', response.data.token);
-    setToken(response.data.token);
     setUser(response.data.user);
+    setToken(response.data.token);
     return response.data;
   };
 
-  const register = async (username, password, name, phone) => {
-    const response = await axios.post(`${API_BASE_URL}/auth/register`, { 
-      username,
-      phone,
-      password, 
-      name 
-    });
+  const register = async ({ username, password, name, phone }) => {
+    const response = await api.post('/auth/register', { username, password, name, phone });
     return response.data;
   };
 
@@ -66,4 +53,20 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+// Пускає на сторінку лише користувачів з однією з ролей, інших відправляє на головну.
+// Чекає, поки перевірка токена завершиться, щоб не викидати адміна при оновленні сторінки.
+export function useRequireRole(...roles) {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const allowed = !loading && roles.includes(user?.role);
+
+  useEffect(() => {
+    if (!loading && !allowed) {
+      navigate('/');
+    }
+  }, [loading, allowed, navigate]);
+
+  return allowed;
 }

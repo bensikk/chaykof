@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/Auth.css';
 
 export default function Login() {
@@ -20,7 +20,7 @@ export default function Login() {
       await login(username, password);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed');
+      setError(err.response?.status === 401 ? 'Невірний логін або пароль' : (err.response?.data?.error || 'Не вдалося увійти'));
     } finally {
       setLoading(false);
     }
@@ -73,7 +73,7 @@ export default function Login() {
         </form>
 
         <p className="auth-link">
-          Немаєте обліку? <a href="/register">Реєстрація</a>
+          Немаєте обліку? <Link to="/register">Реєстрація</Link>
         </p>
 
       </div>

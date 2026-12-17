@@ -4,9 +4,7 @@
 -- Дані взято з https://chaykof907.choiceqr.com/
 -- Всі ціни та грамовки актуальні
 --
--- Як запустити:
--- cd backend
--- node -e "const pool = require('./config/database'); const fs = require('fs'); const sql = fs.readFileSync('../database/add_products.sql', 'utf8'); pool.query(sql).then(() => { console.log('✅ Товари додано!'); process.exit(0); }).catch(err => { console.error('❌ Помилка:', err.message); process.exit(1); });"
+-- Як запустити: cd backend && npm run db:seed
 -- ================================================
 
 -- Очистка старих продуктів перед додаванням нових
@@ -486,6 +484,13 @@ INSERT INTO product_variants (product_id, label, grams, price, is_default) VALUE
 (133, '250г', 250, 200.00, true),
 (134, '100г', 100, 60.00, true),
 (135, '150г', 150, 45.00, true);
+
+-- Товарам без окремих варіантів додаємо варіант «Стандарт» з базовою ціною,
+-- щоб у кожного товару був варіант за замовчуванням
+INSERT INTO product_variants (product_id, label, grams, price, is_default)
+SELECT p.id, 'Стандарт', NULL, p.price, true
+FROM products p
+WHERE NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id);
 
 -- ================================================
 -- ГОТОВО!

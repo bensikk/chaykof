@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import api from '../api/client';
 import ProductCard from '../components/ProductCard';
-import API_BASE_URL from '../config/api';
 import '../styles/Menu.css';
 
 export default function Menu() {
@@ -36,7 +35,7 @@ export default function Menu() {
 
   const fetchCategories = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/categories`);
+      const response = await api.get('/categories');
       setCategories(response.data);
       if (response.data.length > 0) {
         const pizzaCategory = response.data.find(cat => cat.name === 'Піца');
@@ -49,13 +48,11 @@ export default function Menu() {
 
   const fetchProducts = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/products`);
-      console.log('Products fetched:', response.data);
-      console.log('Sample product image_urls:', response.data.slice(0, 3).map(p => ({ name: p.name, image_url: p.image_url })));
+      const response = await api.get('/products');
       setProducts(response.data);
-      setLoading(false);
     } catch (err) {
       console.error('Error fetching products:', err);
+    } finally {
       setLoading(false);
     }
   };
