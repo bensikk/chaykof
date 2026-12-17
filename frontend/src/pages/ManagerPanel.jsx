@@ -118,16 +118,16 @@ export default function ManagerPanel() {
 
       <div className="date-filters">
         <button
-          className={`date-btn ${dateFilter === 'all' ? 'active' : ''}`}
-          onClick={() => { setDateFilter('all'); setCurrentPage(1); }}
-        >
-          Всі дати
-        </button>
-        <button
           className={`date-btn ${dateFilter === 'today' ? 'active' : ''}`}
           onClick={() => { setDateFilter('today'); setCurrentPage(1); }}
         >
           Сьогодні
+        </button>
+        <button
+          className={`date-btn ${dateFilter === 'all' ? 'active' : ''}`}
+          onClick={() => { setDateFilter('all'); setCurrentPage(1); }}
+        >
+          Всі дати
         </button>
         <button
           className={`date-btn ${dateFilter === 'week' ? 'active' : ''}`}

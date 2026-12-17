@@ -64,12 +64,33 @@ export default function Register() {
       [field]: nextErrors[field]
     }));
   };
+  const isPasswordValid = password.length >= 6;
+  const normalizedPhone = normalizePhone(phone);
+  const isPhoneValid = /^(\+380\d{9}|0\d{9})$/.test(normalizedPhone);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
+    // Перевірка валідності
+    if (!username.trim()) {
+      setError('Будь ласка, введіть логін');
+      return;
+    }
+    if (!name.trim()) {
+      setError('Будь ласка, введіть ім\'я');
+      return;
+    }
+    if (!isPhoneValid) {
+      setError('Формат номера: +380XXXXXXXXX або 0XXXXXXXXX (10 цифр)');
+      return;
+    }
+    if (!isPasswordValid) {
+      setError('Пароль не відповідає вимогам безпеки');
+      return;
+    }
+
+    setLoading(true);
     try {
       const errors = validate({
         usernameValue: username,
@@ -84,14 +105,11 @@ export default function Register() {
         setLoading(false);
         return;
       }
-
-      const normalizedPhone = normalizePhone(phone);
-
       await register(username, password, name, normalizedPhone);
       alert('Реєстрація успішна! Тепер увійдіть.');
       navigate('/login');
     } catch (err) {
-      setError(err.response?.data?.error || 'Registration failed');
+      setError(err.response?.data?.error || 'Помилка реєстрації');
     } finally {
       setLoading(false);
     }
@@ -102,7 +120,11 @@ export default function Register() {
       <div className="auth-card">
         <h1>Реєстрація</h1>
         
-        {error && <div className="error-message">{error}</div>}
+        {error && (
+          <div className="error-message">
+            <strong>❌ Помилка:</strong> {error}
+          </div>
+        )}
         
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -166,6 +188,7 @@ export default function Register() {
             <label>Пароль</label>
             <input
               type="password"
+              placeholder="Введіть пароль (мінімум 6 символів)"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -181,7 +204,11 @@ export default function Register() {
             {fieldErrors.password && <div className="field-error">{fieldErrors.password}</div>}
           </div>
 
-          <button type="submit" className="btn btn-primary" disabled={loading}>
+          <button 
+            type="submit" 
+            className="btn btn-primary" 
+            disabled={loading || !isPasswordValid || !isPhoneValid || !username.trim() || !name.trim()}
+          >
             {loading ? 'Завантаження...' : 'Реєстрація'}
           </button>
         </form>

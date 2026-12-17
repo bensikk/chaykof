@@ -42,18 +42,21 @@ router.post('/register', async (req, res) => {
     const { username, phone, password, name } = req.body;
     const normalizedUsername = username?.trim();
     const normalizedPhone = normalizePhone(phone);
+    const normalizedName = name?.trim();
     const phoneRegex = /^\+380\d{9}$/;
 
-    if (!normalizedUsername || !password || !normalizedPhone || !name) {
-      return res.status(400).json({ error: 'Username, password, name and phone are required' });
+    if (!normalizedUsername || !password || !normalizedPhone || !normalizedName) {
+      return res.status(400).json({ error: 'Всі поля обов\'язкові' });
     }
 
     if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      return res.status(400).json({ 
+        error: 'Пароль повинен містити мінімум 6 символів' 
+      });
     }
 
     if (!phoneRegex.test(normalizedPhone)) {
-      return res.status(400).json({ error: 'Invalid phone format. Use +380XXXXXXXXX or 0XXXXXXXXX' });
+      return res.status(400).json({ error: 'Формат номера: +380XXXXXXXXX або 0XXXXXXXXX (10 цифр)' });
     }
 
     // Перевірка на наявність користувача
@@ -63,7 +66,7 @@ router.post('/register', async (req, res) => {
     );
 
     if (usernameExists.rows.length > 0) {
-      return res.status(400).json({ error: 'Username already exists' });
+      return res.status(400).json({ error: 'Цей логін вже займаний' });
     }
 
     const phoneExists = await pool.query(
@@ -72,7 +75,7 @@ router.post('/register', async (req, res) => {
     );
 
     if (phoneExists.rows.length > 0) {
-      return res.status(400).json({ error: 'Phone already exists' });
+      return res.status(400).json({ error: 'Цей номер телефону вже зареєстрований' });
     }
 
     // Хешування пароля
@@ -81,11 +84,11 @@ router.post('/register', async (req, res) => {
     // Вставка користувача
     const result = await pool.query(
       'INSERT INTO users (username, phone, password, name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, username, phone, name, role',
-      [normalizedUsername, normalizedPhone, hashedPassword, name, 'user']
+      [normalizedUsername, normalizedPhone, hashedPassword, normalizedName, 'user']
     );
 
     res.status(201).json({
-      message: 'User registered successfully',
+      message: 'Користувач успішно зареєстрований',
       user: result.rows[0]
     });
   } catch (err) {
