@@ -6,7 +6,7 @@ const router = express.Router();
 
 // Усі категорії
 router.get('/', asyncHandler(async (req, res) => {
-  const result = await pool.query('SELECT * FROM categories ORDER BY name');
+  const result = await pool.query('SELECT * FROM categories ORDER BY position, name');
   res.json(result.rows);
 }));
 

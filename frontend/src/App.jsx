@@ -11,6 +11,8 @@ import ManagerPanel from './pages/ManagerPanel';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Cart from './pages/Cart';
+import MyOrders from './pages/MyOrders';
+import Feedback from './pages/Feedback';
 import './App.css';
 
 function App() {
@@ -29,6 +31,8 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/cart" element={<Cart />} />
+                <Route path="/orders" element={<MyOrders />} />
+                <Route path="/feedback" element={<Feedback />} />
               </Routes>
             </main>
             <Footer />

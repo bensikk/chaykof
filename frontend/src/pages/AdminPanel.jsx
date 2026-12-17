@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api, { getErrorMessage } from '../api/client';
 import { useRequireRole } from '../context/AuthContext';
+import { PRODUCT_LABELS } from '../constants/labels';
 import '../styles/AdminPanel.css';
 
 export default function AdminPanel() {
@@ -18,15 +19,53 @@ export default function AdminPanel() {
     price: '',
     category_id: '',
     image_url: '',
-    available: true
+    available: true,
+    labels: []
   });
+  const [lastSync, setLastSync] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const editingProduct = editingId ? products.find(p => p.id === editingId) : null;
 
   useEffect(() => {
     if (allowed) {
       fetchProducts();
       fetchCategories();
+      fetchSyncStatus();
     }
   }, [allowed]);
+
+  const fetchSyncStatus = async () => {
+    try {
+      const response = await api.get('/menu/sync');
+      setLastSync(response.data.last);
+    } catch (err) {
+      console.error('Error fetching sync status:', err);
+    }
+  };
+
+  // Імпорт актуального меню з choiceqr
+  const syncMenu = async () => {
+    setSyncing(true);
+    try {
+      const { data } = await api.post('/menu/sync');
+      const s = data.stats;
+      alert(`${data.message}\nНових товарів: ${s.productsCreated}\nОновлено: ${s.productsUpdated}\nПриховано: ${s.productsHidden}`);
+      fetchProducts();
+      fetchCategories();
+      fetchSyncStatus();
+    } catch (err) {
+      alert(getErrorMessage(err, 'Не вдалося оновити меню'));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const toggleLabel = (label) => {
+    setFormData(prev => ({
+      ...prev,
+      labels: prev.labels.includes(label) ? prev.labels.filter(l => l !== label) : [...prev.labels, label]
+    }));
+  };
 
   const fetchProducts = async () => {
     try {
@@ -133,7 +172,8 @@ export default function AdminPanel() {
       price: product.price,
       category_id: product.category_id,
       image_url: product.image_url || '',
-      available: product.available
+      available: product.available,
+      labels: product.labels || []
     });
     const productVariants = Array.isArray(product.variants) && product.variants.length > 0
       ? product.variants.map(v => ({
@@ -170,7 +210,8 @@ export default function AdminPanel() {
       price: '',
       category_id: categories[0]?.id || '',
       image_url: '',
-      available: true
+      available: true,
+      labels: []
     });
     setVariants([{ label: 'Стандарт', grams: '', price: '', is_default: true }]);
     setImageFile(null);
@@ -195,11 +236,25 @@ export default function AdminPanel() {
         <button className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
           {showForm ? 'Скасувати' : '+ Додати товар'}
         </button>
+        <button className="btn btn-secondary" onClick={syncMenu} disabled={syncing}>
+          {syncing ? 'Оновлюємо...' : '🔄 Оновити меню з choiceqr'}
+        </button>
+        <span className="sync-info">
+          {lastSync
+            ? `Останнє оновлення: ${new Date(lastSync.at).toLocaleString('uk-UA')}`
+            : 'Меню ще не імпортувалось з choiceqr'}
+        </span>
       </div>
 
       {showForm && (
         <form className="product-form" onSubmit={handleSubmit}>
           <h2>{editingId ? 'Редагування товару' : 'Додання нового товару'}</h2>
+          {editingProduct?.source === 'choiceqr' && (
+            <p className="sync-note">
+              Цей товар імпортовано з choiceqr. Зміни назви, опису, ціни, варіантів і позначок перезапишуться при наступному оновленні меню,
+              тож змінюйте їх на choiceqr. Фото, яке ви завантажите тут, збережеться.
+            </p>
+          )}
           
           <div className="form-group">
             <label>Назва *</label>
@@ -318,6 +373,22 @@ export default function AdminPanel() {
                     )}
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Позначки</label>
+            <div className="label-checkboxes">
+              {Object.entries(PRODUCT_LABELS).map(([key, label]) => (
+                <label key={key} className="label-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={formData.labels.includes(key)}
+                    onChange={() => toggleLabel(key)}
+                  />
+                  {label.icon} {label.text}
+                </label>
               ))}
             </div>
           </div>

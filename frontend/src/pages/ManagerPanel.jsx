@@ -1,7 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api, { getErrorMessage } from '../api/client';
 import { useRequireRole } from '../context/AuthContext';
+import usePolling from '../hooks/usePolling';
+import FeedbackList from '../components/FeedbackList';
+import { ORDER_STATUSES } from '../constants/labels';
+import { unlockSound, playBeep } from '../utils/beep';
 import '../styles/ManagerPanel.css';
+
+const ORDERS_REFRESH_MS = 5000;
+const FEEDBACK_REFRESH_MS = 30000;
 
 export default function ManagerPanel() {
   const allowed = useRequireRole('manager', 'admin');
@@ -12,17 +19,29 @@ export default function ManagerPanel() {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const ordersPerPage = 10;
+  const [tab, setTab] = useState('orders');
+  const [feedback, setFeedback] = useState([]);
+  const [soundOn, setSoundOn] = useState(false);
+  const [newOrderIds, setNewOrderIds] = useState(() => new Set());
+  const knownOrderIds = useRef(null);
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
 
-  useEffect(() => {
-    if (allowed) {
-      fetchOrders();
-    }
-  }, [allowed]);
-
+  // Нові замовлення підтягуються самі: підсвічуємо їх і подаємо звуковий сигнал
   const fetchOrders = async () => {
     try {
       const response = await api.get('/orders/all');
-      setOrders(response.data);
+      const data = response.data;
+
+      if (knownOrderIds.current) {
+        const fresh = data.filter((o) => !knownOrderIds.current.has(o.id) && o.status === 'pending');
+        if (fresh.length > 0) {
+          setNewOrderIds((prev) => new Set([...prev, ...fresh.map((o) => o.id)]));
+          if (soundOnRef.current) playBeep();
+        }
+      }
+      knownOrderIds.current = new Set(data.map((o) => o.id));
+      setOrders(data);
     } catch (err) {
       console.error('Error fetching orders:', err);
     } finally {
@@ -30,10 +49,49 @@ export default function ManagerPanel() {
     }
   };
 
+  const fetchFeedback = () => {
+    api.get('/feedback')
+      .then((response) => setFeedback(response.data))
+      .catch((err) => console.error('Error fetching feedback:', err));
+  };
+
+  usePolling(fetchOrders, ORDERS_REFRESH_MS, allowed);
+  usePolling(fetchFeedback, FEEDBACK_REFRESH_MS, allowed);
+
+  // Кількість замовлень, що чекають, видно у вкладці браузера
+  const pendingCount = orders.filter((o) => o.status === 'pending').length;
+  useEffect(() => {
+    const original = document.title;
+    if (pendingCount > 0) document.title = `(${pendingCount}) Нові замовлення · ${original}`;
+    return () => { document.title = original; };
+  }, [pendingCount]);
+
+  const toggleSound = () => {
+    if (!soundOn && unlockSound()) {
+      setSoundOn(true);
+      playBeep();
+    } else {
+      setSoundOn(false);
+    }
+  };
+
+  const markFeedbackRead = async (id) => {
+    try {
+      await api.patch(`/feedback/${id}/read`);
+      setFeedback((prev) => prev.map((f) => (f.id === id ? { ...f, is_read: true } : f)));
+    } catch (err) {
+      alert('Помилка: ' + getErrorMessage(err));
+    }
+  };
+
   const updateOrderStatus = async (orderId, newStatus) => {
     try {
       await api.patch(`/orders/${orderId}/status`, { status: newStatus });
-      alert('Статус замовлення оновлено!');
+      setNewOrderIds((prev) => {
+        const next = new Set(prev);
+        next.delete(orderId);
+        return next;
+      });
       fetchOrders();
     } catch (err) {
       alert('Помилка: ' + getErrorMessage(err));
@@ -41,17 +99,11 @@ export default function ManagerPanel() {
   };
 
   const getStatusBadge = (status) => {
-    const badges = {
-      pending: { label: 'Очікує', class: 'status-pending' },
-      accepted: { label: 'Прийнято', class: 'status-accepted' },
-      preparing: { label: 'Готується', class: 'status-preparing' },
-      ready: { label: 'Готово', class: 'status-ready' },
-      completed: { label: 'Завершено', class: 'status-completed' },
-      cancelled: { label: 'Скасовано', class: 'status-cancelled' }
-    };
-    const badge = badges[status] || { label: status, class: '' };
-    return <span className={`status-badge ${badge.class}`}>{badge.label}</span>;
+    const badge = ORDER_STATUSES[status] || { label: status, className: '' };
+    return <span className={`status-badge ${badge.className}`}>{badge.label}</span>;
   };
+
+  const unreadFeedback = feedback.filter((f) => !f.is_read).length;
 
   const filterByDate = (order) => {
     const orderDate = new Date(order.created_at);
@@ -92,7 +144,29 @@ export default function ManagerPanel() {
 
   return (
     <div className="manager-panel">
-      <h1>👨‍💼 Панель менеджера - Замовлення</h1>
+      <h1>👨‍💼 Панель менеджера</h1>
+
+      <div className="manager-toolbar">
+        <div className="manager-tabs">
+          <button className={`filter-btn ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>
+            Замовлення {pendingCount > 0 && <span className="tab-badge">{pendingCount}</span>}
+          </button>
+          <button className={`filter-btn ${tab === 'feedback' ? 'active' : ''}`} onClick={() => setTab('feedback')}>
+            Відгуки {unreadFeedback > 0 && <span className="tab-badge">{unreadFeedback}</span>}
+          </button>
+        </div>
+        <div className="live-indicator">
+          <span className="live-dot" /> Оновлюється автоматично
+          <button className="btn btn-sm btn-secondary" onClick={toggleSound}>
+            {soundOn ? '🔔 Звук увімкнено' : '🔕 Увімкнути звук'}
+          </button>
+        </div>
+      </div>
+
+      {tab === 'feedback' ? (
+        <FeedbackList feedback={feedback} onMarkRead={markFeedbackRead} />
+      ) : (
+      <>
 
       <div className="search-bar">
         <input
@@ -178,7 +252,7 @@ export default function ManagerPanel() {
         <div className="orders-list">
           {currentOrders.length > 0 ? (
             currentOrders.map(order => (
-              <div key={order.id} className="order-card">
+              <div key={order.id} className={`order-card ${newOrderIds.has(order.id) ? 'order-new' : ''}`}>
                 <div className="order-header">
                   <div>
                     <h3>Замовлення #{order.id}</h3>
@@ -295,6 +369,8 @@ export default function ManagerPanel() {
           </div>
         )}
         </>
+      )}
+      </>
       )}
     </div>
   );

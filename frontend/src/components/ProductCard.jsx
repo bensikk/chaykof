@@ -1,10 +1,12 @@
 import React from 'react';
 import { useCart } from '../context/CartContext';
+import { PRODUCT_LABELS } from '../constants/labels';
 import '../styles/ProductCard.css';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [quantity, setQuantity] = React.useState(1);
+  const [imageFailed, setImageFailed] = React.useState(false);
   const isAvailable = product.available !== false;
 
   const variants = Array.isArray(product.variants) && product.variants.length > 0
@@ -22,14 +24,6 @@ export default function ProductCard({ product }) {
     setQuantity(1);
   };
 
-  const handleImageError = (e) => {
-    e.target.style.display = 'none';
-    const placeholder = e.target.parentElement?.querySelector('.product-image-placeholder');
-    if (placeholder) {
-      placeholder.style.display = 'flex';
-    }
-  };
-
   // Зовнішні посилання лишаємо як є, файли з /uploads віддає бекенд через проксі Vite
   const imageSrc = product.image_url && !/^(https?:)?\//.test(product.image_url)
     ? `/${product.image_url}`
@@ -37,42 +31,58 @@ export default function ProductCard({ product }) {
 
   return (
     <div className={`product-card ${!isAvailable ? 'unavailable' : ''}`}>
-      <div className="product-image-container">
-        {product.image_url ? (
-          <img 
+      {/* Фото показуємо, лише якщо воно є: більшість страв на choiceqr без фото */}
+      {product.image_url && !imageFailed && (
+        <div className="product-image-container">
+          <img
             src={imageSrc}
-            alt={product.name} 
-            className="product-image" 
-            onError={handleImageError}
+            alt={product.name}
+            className="product-image"
+            loading="lazy"
+            onError={() => setImageFailed(true)}
           />
-        ) : null}
-        <div className="product-image-placeholder">
-          Немає фото
         </div>
-        {!isAvailable && (
-          <div className="availability-badge">Недоступно</div>
-        )}
-      </div>
-      
-      <div className="product-info">
-        <h3 className="product-name">{product.name}</h3>
-        <p className="product-description">{product.description}</p>
+      )}
 
-        <div className="variant-select">
-          <label htmlFor={`variant-${product.id}`}>Виберіть вагу/порцію</label>
-          <select
-            id={`variant-${product.id}`}
-            value={selectedVariantId ?? ''}
-            onChange={(e) => setSelectedVariantId(e.target.value)}
-            disabled={!isAvailable}
-          >
-            {variants.map(v => (
-              <option key={v.id ?? 'default'} value={v.id ?? ''}>
-                {v.label}{v.grams ? ` • ${v.grams} г` : ''} — {v.price} ₴
-              </option>
-            ))}
-          </select>
+      <div className="product-info">
+        <div className="product-title-row">
+          <h3 className="product-name">{product.name}</h3>
+          {!isAvailable && <span className="availability-badge">Недоступно</span>}
         </div>
+
+        {product.labels?.length > 0 && (
+          <div className="product-labels">
+            {product.labels.filter(l => PRODUCT_LABELS[l]).map(l => (
+              <span key={l} className={`product-label label-${l}`}>
+                {PRODUCT_LABELS[l].icon} {PRODUCT_LABELS[l].text}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {product.description && <p className="product-description">{product.description}</p>}
+
+        {variants.length > 1 ? (
+          <div className="variant-select">
+            <label htmlFor={`variant-${product.id}`}>Порція</label>
+            <select
+              id={`variant-${product.id}`}
+              value={selectedVariantId ?? ''}
+              onChange={(e) => setSelectedVariantId(e.target.value)}
+              disabled={!isAvailable}
+            >
+              {variants.map(v => (
+                <option key={v.id ?? 'default'} value={v.id ?? ''}>
+                  {v.label}{v.grams ? ` • ${v.grams} г` : ''} — {v.price} ₴
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          selectedVariant?.label && selectedVariant.label !== 'Стандарт' && (
+            <p className="product-weight">{selectedVariant.label}{selectedVariant.grams ? ` • ${selectedVariant.grams} г` : ''}</p>
+          )
+        )}
         
         <div className="product-footer">
           <div className="price-section">

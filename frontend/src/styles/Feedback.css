@@ -1,0 +1,83 @@
+.rating-stars {
+  display: flex;
+  gap: 6px;
+}
+
+.rating-stars button {
+  background: none;
+  border: none;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--border);
+  cursor: pointer;
+  padding: 0 2px;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.rating-stars button:hover {
+  transform: scale(1.15);
+}
+
+.rating-stars button.active {
+  color: #fbbf24;
+}
+
+.auth-card textarea {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #1a1a1a;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.feedback-done {
+  text-align: center;
+}
+
+.feedback-done p {
+  color: var(--text-light);
+  margin-bottom: 20px;
+}
+
+.feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feedback-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+}
+
+.feedback-item.unread {
+  border-color: var(--accent);
+}
+
+.feedback-item header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.feedback-stars {
+  color: #fbbf24;
+  letter-spacing: 2px;
+}
+
+.feedback-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.feedback-item p {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}

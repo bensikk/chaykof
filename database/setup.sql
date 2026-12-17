@@ -1,9 +1,13 @@
 -- ================================================
 -- CHAYKOF & LOFT BAR - Повний скрипт налаштування БД
+-- УВАГА: видаляє всі таблиці й дані та створює їх наново.
+-- Меню після цього: cd backend && npm run menu:import
 -- ================================================
 
 -- Видалення існуючих таблиць та типів
 DROP TABLE IF EXISTS cart_items CASCADE; -- таблиця зі старих версій, більше не використовується
+DROP TABLE IF EXISTS feedback CASCADE;
+DROP TABLE IF EXISTS settings CASCADE;
 DROP TABLE IF EXISTS order_items CASCADE;
 DROP TABLE IF EXISTS orders CASCADE;
 DROP TABLE IF EXISTS product_variants CASCADE;
@@ -13,13 +17,11 @@ DROP TABLE IF EXISTS users CASCADE;
 DROP TYPE IF EXISTS user_role CASCADE;
 
 -- ================================================
--- СТВОРЕННЯ СТРУКТУРИ
+-- СТРУКТУРА
 -- ================================================
 
--- Створення типу enum для ролей
 CREATE TYPE user_role AS ENUM ('user', 'admin', 'manager');
 
--- Таблиця користувачів
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
@@ -31,16 +33,21 @@ CREATE TABLE users (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Таблиця категорій товарів
+-- Категорії. section — розділ меню («Поїсти», «Попити»...), position — порядок показу.
+-- external_id — id категорії на choiceqr (заповнює імпорт меню).
 CREATE TABLE categories (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     description TEXT,
     icon VARCHAR(50),
+    section VARCHAR(100),
+    position INTEGER NOT NULL DEFAULT 0,
+    external_id VARCHAR(50) UNIQUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Таблиця товарів
+-- Товари. labels — позначки: new, spicy, middle-spicy, vegetarian, vegan.
+-- source: 'choiceqr' — прийшов з імпорту, 'manual' — доданий в адмінці.
 CREATE TABLE products (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -49,11 +56,15 @@ CREATE TABLE products (
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
     image_url VARCHAR(500),
     available BOOLEAN DEFAULT true,
+    labels TEXT[] NOT NULL DEFAULT '{}',
+    position INTEGER NOT NULL DEFAULT 0,
+    source VARCHAR(20) NOT NULL DEFAULT 'manual',
+    external_id VARCHAR(50) UNIQUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Варіанти товарів (вага/грамовка та ціна)
+-- Варіанти товарів (порція/вага та ціна)
 CREATE TABLE product_variants (
     id SERIAL PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -61,13 +72,13 @@ CREATE TABLE product_variants (
     grams INTEGER,
     price DECIMAL(10, 2) NOT NULL,
     is_default BOOLEAN DEFAULT false,
+    external_id VARCHAR(50),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Унікальний індекс: тільки один варіант може бути дефолтним для кожного продукту
+-- Тільки один варіант може бути варіантом за замовчуванням
 CREATE UNIQUE INDEX idx_product_variants_default ON product_variants(product_id) WHERE is_default = true;
 
--- Таблиця замовлень
 CREATE TABLE orders (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -80,7 +91,8 @@ CREATE TABLE orders (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Таблиця деталей замовлень
+-- Позиції замовлення. Назву і ціну варіанта зберігаємо копією,
+-- щоб історія не змінювалась, коли змінюється меню.
 CREATE TABLE order_items (
     id SERIAL PRIMARY KEY,
     order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -93,16 +105,33 @@ CREATE TABLE order_items (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Індекси для оптимізації
+-- Налаштування сайту (інформація про кафе тощо), ключ -> JSON
+CREATE TABLE settings (
+    key VARCHAR(100) PRIMARY KEY,
+    value JSONB NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Відгуки гостей
+CREATE TABLE feedback (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name VARCHAR(255),
+    phone VARCHAR(20),
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT,
+    is_read BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX idx_products_category ON products(category_id);
 CREATE INDEX idx_orders_user ON orders(user_id);
 CREATE INDEX idx_order_items_order ON order_items(order_id);
+CREATE INDEX idx_order_items_product ON order_items(product_id);
 
 -- ================================================
--- ТЕСТОВІ КОРИСТУВАЧІ
+-- ТЕСТОВІ КОРИСТУВАЧІ (пароль для всіх: "password")
 -- ================================================
--- Пароль для всіх: "password"
--- Хеш: $2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi
 
 INSERT INTO users (username, phone, password, name, role) VALUES
     ('admin', '+380990000001', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Адміністратор', 'admin'),
@@ -110,53 +139,31 @@ INSERT INTO users (username, phone, password, name, role) VALUES
     ('user', '+380990000003', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Тестовий користувач', 'user');
 
 -- ================================================
--- КАТЕГОРІЇ (19 категорій)
+-- КАТЕГОРІЇ (як на choiceqr; імпорт меню знайде їх за назвою)
 -- ================================================
 
-INSERT INTO categories (name, description, icon) VALUES
-    -- ПОЇСТИ
-    ('Піца', 'Піца на тонкому тісті', '🍕'),
-    ('Бургери', 'Соковиті бургери', '🍔'),
-    ('Фритюр', 'Картопля та закуски', '🍟'),
-    ('Хот-Дог', 'Хот-доги на будь-який смак', '🌭'),
-    ('Японія', 'Суші та роли', '🍣'),
-    ('Салати', 'Свіжі салати', '🥗'),
-    ('Перші страви', 'Супи та окрошка', '🍲'),
-    ('Паста', 'Італійська паста', '🍝'),
-    ('Соуси', 'Додаткові соуси', '🥫'),
-    -- ПОПИТИ
-    ('Кава', 'Гарячі кавові напої', '☕'),
-    ('Чай', 'Чай та настої', '🍵'),
-    ('Фреші', 'Свіжовижаті соки', '🍹'),
-    ('Лимонади', 'Домашні лимонади', '🥤'),
-    ('Напої', 'Прохолодні напої', '🧃'),
-    ('Коктейлі', 'Безалкогольні коктейлі', '🍸'),
-    -- ПОПИТИ МІЦНОГО
-    ('Алкоголь', 'Міцні напої', '🍺'),
-    ('Вино', 'Вина та шампанське', '🍷'),
-    -- ПОДИМІТИ
-    ('Кальян', 'Кальяни', '💨'),
-    -- ЗАКУСИТИ
-    ('Закуски', 'Закуски до напоїв', '🧀');
-
--- ================================================
--- ПРИКЛАДИ ТОВАРІВ
--- ================================================
--- Додай свої товари через адмін-панель або тут
-
--- Приклад піци з варіантами:
--- INSERT INTO products (name, description, price, category_id, image_url, available) VALUES
---     ('Маргарита', 'Класична піца з томатним соусом та моцарелою', 125.00, 1, '/uploads/margherita.jpg', true);
--- 
--- INSERT INTO product_variants (product_id, label, grams, price, is_default) VALUES
---     (1, '30см', 30, 125.00, true),
---     (1, '35см', 35, 155.00, false),
---     (1, '40см', 40, 185.00, false);
-
--- ================================================
--- ГОТОВО!
--- ================================================
-
-SELECT 'Database setup completed successfully!' AS status;
-SELECT COUNT(*) as total_categories FROM categories;
-SELECT COUNT(*) as total_users FROM users;
+INSERT INTO categories (name, icon, section, position) VALUES
+    ('Піца', '🍕', 'Поїсти', 0),
+    ('Бургери', '🍔', 'Поїсти', 1),
+    ('Фритюр', '🍟', 'Поїсти', 2),
+    ('Соуси', '🥫', 'Поїсти', 3),
+    ('Хот-дог', '🌭', 'Поїсти', 4),
+    ('Японія', '🍣', 'Поїсти', 5),
+    ('Перші страви', '🍲', 'Поїсти', 6),
+    ('Основні страви', '🍽️', 'Поїсти', 7),
+    ('Салати', '🥗', 'Поїсти', 8),
+    ('Паста', '🍝', 'Поїсти', 9),
+    ('Кава', '☕', 'Попити', 100),
+    ('Чай', '🍵', 'Попити', 101),
+    ('Безалкогольні напої', '🥤', 'Попити', 102),
+    ('Коктейлі', '🍸', 'Попити міцного', 200),
+    ('Вино', '🍷', 'Попити міцного', 201),
+    ('Ігристе', '🥂', 'Попити міцного', 202),
+    ('Віскі', '🥃', 'Попити міцного', 203),
+    ('Ром', '🥃', 'Попити міцного', 204),
+    ('Пиво', '🍺', 'Попити міцного', 205),
+    ('Горілка', '🥃', 'Попити міцного', 206),
+    ('Коньяк', '🥃', 'Попити міцного', 207),
+    ('Текіла', '🥃', 'Попити міцного', 208),
+    ('До пива', '🧀', 'Закусити', 300),
+    ('Кальяни', '💨', 'Подиміти', 400);

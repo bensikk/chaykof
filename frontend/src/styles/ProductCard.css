@@ -257,3 +257,55 @@
     font-size: 0.9rem;
   }
 }
+
+.product-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.product-title-row .availability-badge {
+  position: static;
+  flex-shrink: 0;
+}
+
+.product-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.product-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-light);
+  background: #1a1a1a;
+}
+
+.product-label.label-new {
+  color: var(--accent);
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.product-label.label-spicy,
+.product-label.label-middle-spicy {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.product-label.label-vegetarian,
+.product-label.label-vegan {
+  color: #a3e635;
+  border-color: rgba(163, 230, 53, 0.4);
+}
+
+.product-weight {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 12px;
+}

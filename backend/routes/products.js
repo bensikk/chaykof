@@ -30,7 +30,7 @@ const upload = multer({
 
 const PRODUCT_SELECT = `
   SELECT
-    p.id, p.name, p.description, p.image_url, p.available,
+    p.id, p.name, p.description, p.image_url, p.available, p.labels, p.source,
     COALESCE(dv.price, p.price) AS price,
     c.id AS category_id,
     c.name AS category_name,
@@ -49,6 +49,10 @@ const PRODUCT_SELECT = `
   LEFT JOIN product_variants dv ON dv.product_id = p.id AND dv.is_default = true`;
 
 const PRODUCT_GROUP_BY = 'GROUP BY p.id, c.id, dv.price';
+
+const LABEL_TYPES = ['new', 'spicy', 'middle-spicy', 'vegetarian', 'vegan'];
+const POPULAR_DAYS = 30;
+const POPULAR_LIMIT = 8;
 
 const toPrice = (value) => {
   const n = Number(value);
@@ -72,6 +76,7 @@ const parseProductBody = (body) => {
     categoryId,
     imageUrl: body.image_url?.trim() || null,
     available: body.available !== false,
+    labels: Array.isArray(body.labels) ? [...new Set(body.labels.filter((l) => LABEL_TYPES.includes(l)))] : [],
     variants: normalizeVariants(body.variants, price),
   };
 };
@@ -147,8 +152,29 @@ router.get('/', asyncHandler(async (req, res) => {
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const result = await pool.query(
-    `${PRODUCT_SELECT} ${where} ${PRODUCT_GROUP_BY} ORDER BY p.created_at DESC`,
+    `${PRODUCT_SELECT} ${where} ${PRODUCT_GROUP_BY} ORDER BY c.position, c.name, p.position, p.id`,
     params
+  );
+  res.json(result.rows);
+}));
+
+// Популярне: найчастіше замовлювані доступні товари за останні 30 днів
+router.get('/popular', asyncHandler(async (req, res) => {
+  const result = await pool.query(
+    `WITH top AS (
+       SELECT oi.product_id, SUM(oi.quantity) AS ordered
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       WHERE o.status <> 'cancelled' AND o.created_at >= NOW() - make_interval(days => $1)
+       GROUP BY oi.product_id
+     )
+     ${PRODUCT_SELECT}
+     JOIN top ON top.product_id = p.id
+     WHERE p.available = true
+     ${PRODUCT_GROUP_BY}, top.ordered
+     ORDER BY top.ordered DESC, p.name
+     LIMIT $2`,
+    [POPULAR_DAYS, POPULAR_LIMIT]
   );
   res.json(result.rows);
 }));
@@ -178,9 +204,9 @@ router.post('/', verifyToken, isAdmin, asyncHandler(async (req, res) => {
 
   const product = await withTransaction(async (client) => {
     const result = await client.query(
-      `INSERT INTO products (name, description, price, category_id, image_url, available)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [data.name, data.description, data.price, data.categoryId, data.imageUrl, data.available]
+      `INSERT INTO products (name, description, price, category_id, image_url, available, labels, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual') RETURNING *`,
+      [data.name, data.description, data.price, data.categoryId, data.imageUrl, data.available, data.labels]
     );
     await saveVariants(client, result.rows[0].id, data.variants);
     return result.rows[0];
@@ -198,9 +224,9 @@ router.put('/:id', verifyToken, isAdmin, asyncHandler(async (req, res) => {
     const result = await client.query(
       `UPDATE products
        SET name = $1, description = $2, price = $3, category_id = $4,
-           image_url = $5, available = $6, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $7 RETURNING *`,
-      [data.name, data.description, data.price, data.categoryId, data.imageUrl, data.available, productId]
+           image_url = $5, available = $6, labels = $7, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $8 RETURNING *`,
+      [data.name, data.description, data.price, data.categoryId, data.imageUrl, data.available, data.labels, productId]
     );
     if (result.rows.length === 0) {
       throw new HttpError(404, 'Product not found');

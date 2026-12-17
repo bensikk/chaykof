@@ -286,3 +286,43 @@
     margin: 2px;
   }
 }
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.sync-info {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.sync-note {
+  background: rgba(245, 158, 11, 0.12);
+  border-left: 4px solid var(--warning);
+  color: var(--text-light);
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+}
+
+.label-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.label-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.label-checkbox input {
+  width: auto;
+}

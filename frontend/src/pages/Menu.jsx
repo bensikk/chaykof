@@ -1,104 +1,140 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
+import CafeInfo from '../components/CafeInfo';
 import '../styles/Menu.css';
+
+const POPULAR = 'popular';
+
+const matchesSearch = (product, query) =>
+  product.name.toLowerCase().includes(query) ||
+  (product.description || '').toLowerCase().includes(query) ||
+  (product.category_name || '').toLowerCase().includes(query);
 
 export default function Menu() {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
+  const [popular, setPopular] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const productsGridRef = useRef(null);
 
-  // Групування категорій
-  const categoryGroups = {
-    'Поїсти': ['Піца', 'Бургери', 'Фритюр', 'Хот-Дог', 'Японія', 'Салати', 'Перші страви', 'Паста', 'Соуси'],
-    'Попити': ['Кава', 'Чай', 'Фреші', 'Лимонади', 'Напої', 'Коктейлі'],
-    'Попити міцного': ['Алкоголь', 'Вино'],
-    'Закусити': ['Закуски'],
-    'Подиміти': ['Кальян']
-  };
-
   useEffect(() => {
-    fetchCategories();
-    fetchProducts();
+    Promise.all([
+      api.get('/categories'),
+      api.get('/products', { params: { available: true } }),
+      api.get('/products/popular').catch(() => ({ data: [] })),
+    ])
+      .then(([categoriesRes, productsRes, popularRes]) => {
+        setCategories(categoriesRes.data);
+        setProducts(productsRes.data);
+        setPopular(popularRes.data);
+      })
+      .catch((err) => console.error('Error loading menu:', err))
+      .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    // Прокручуємо до продуктів коли змінюється категорія
-    if (selectedCategory && productsGridRef.current) {
-      setTimeout(() => {
-        productsGridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    }
-  }, [selectedCategory]);
-
-  const fetchCategories = async () => {
-    try {
-      const response = await api.get('/categories');
-      setCategories(response.data);
-      if (response.data.length > 0) {
-        const pizzaCategory = response.data.find(cat => cat.name === 'Піца');
-        setSelectedCategory((pizzaCategory || response.data[0]).id);
+  // Розділи меню («Поїсти», «Попити»...) беремо з категорій; порожні категорії не показуємо
+  const sections = useMemo(() => {
+    const withProducts = new Set(products.map((p) => p.category_id));
+    const result = [];
+    for (const category of categories) {
+      if (!withProducts.has(category.id)) continue;
+      const name = category.section || 'Інше';
+      let section = result.find((s) => s.name === name);
+      if (!section) {
+        section = { name, categories: [] };
+        result.push(section);
       }
-    } catch (err) {
-      console.error('Error fetching categories:', err);
+      section.categories.push(category);
     }
-  };
+    return result;
+  }, [categories, products]);
 
-  const fetchProducts = async () => {
-    try {
-      const response = await api.get('/products');
-      setProducts(response.data);
-    } catch (err) {
-      console.error('Error fetching products:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Спочатку відкриваємо «Популярне», якщо воно є, інакше першу категорію
+  useEffect(() => {
+    if (selectedCategory !== null || loading) return;
+    if (popular.length > 0) setSelectedCategory(POPULAR);
+    else if (sections[0]) setSelectedCategory(sections[0].categories[0].id);
+  }, [loading, popular, sections, selectedCategory]);
 
-  const filteredProducts = selectedCategory
-    ? products.filter(p => p.category_id === selectedCategory)
-    : products;
+  const query = search.trim().toLowerCase();
+  const visibleProducts = query
+    ? products.filter((p) => matchesSearch(p, query))
+    : selectedCategory === POPULAR
+      ? popular
+      : products.filter((p) => p.category_id === selectedCategory);
+
+  // Після вибору категорії прокручуємо до страв
+  const selectCategory = (id) => {
+    setSearch('');
+    setSelectedCategory(id);
+    setTimeout(() => productsGridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
 
   return (
     <div className="menu">
-      <h1>Наше Меню</h1>
-      
-      <div className="menu-sections">
-        {Object.entries(categoryGroups).map(([groupName, groupCategories]) => {
-          const groupCats = categories.filter(cat => groupCategories.includes(cat.name));
-          if (groupCats.length === 0) return null;
-          
-          return (
-            <div key={groupName} className="category-group">
-              <h2 className="group-title">{groupName}</h2>
-              <div className="categories">
-                {groupCats.map(category => (
-                  <button
-                    key={category.id}
-                    className={`category-btn ${selectedCategory === category.id ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory(category.id)}
-                  >
-                    <span>{category.icon}</span>
-                    {category.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+      <h1>Наше меню</h1>
+
+      <CafeInfo />
+
+      <div className="menu-search">
+        <input
+          type="search"
+          placeholder="🔍 Пошук страви або напою..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
+
+      <div className="menu-sections">
+        {popular.length > 0 && (
+          <div className="categories">
+            <button
+              className={`category-btn ${!query && selectedCategory === POPULAR ? 'active' : ''}`}
+              onClick={() => selectCategory(POPULAR)}
+            >
+              <span>⭐</span>
+              Популярне
+            </button>
+          </div>
+        )}
+
+        {sections.map((section) => (
+          <div key={section.name} className="category-group">
+            <h2 className="group-title">{section.name}</h2>
+            <div className="categories">
+              {section.categories.map((category) => (
+                <button
+                  key={category.id}
+                  className={`category-btn ${!query && selectedCategory === category.id ? 'active' : ''}`}
+                  onClick={() => selectCategory(category.id)}
+                >
+                  {category.icon && <span>{category.icon}</span>}
+                  {category.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {query && (
+        <p className="search-results-info">
+          Знайдено: {visibleProducts.length}
+        </p>
+      )}
 
       <div className="products-grid" ref={productsGridRef}>
         {loading ? (
           <p className="loading">Завантаження...</p>
-        ) : filteredProducts.length > 0 ? (
-          filteredProducts.map(product => (
+        ) : visibleProducts.length > 0 ? (
+          visibleProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))
         ) : (
-          <p className="no-products">Немає товарів у цій категорії</p>
+          <p className="no-products">{query ? 'Нічого не знайдено' : 'Немає товарів у цій категорії'}</p>
         )}
       </div>
     </div>

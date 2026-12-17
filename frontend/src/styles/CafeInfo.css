@@ -1,0 +1,58 @@
+.cafe-info {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 36px;
+  align-items: flex-start;
+}
+
+.cafe-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  align-self: center;
+}
+
+.cafe-status.open {
+  color: var(--success);
+}
+
+.cafe-status.closed {
+  color: var(--danger);
+}
+
+.cafe-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cafe-status-hours {
+  color: var(--text-light);
+  font-weight: 500;
+}
+
+.cafe-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cafe-info-address {
+  flex: 1 1 260px;
+}
+
+.cafe-info-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.cafe-info a {
+  color: var(--text);
+}

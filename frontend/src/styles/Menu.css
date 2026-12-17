@@ -150,3 +150,27 @@
     grid-template-columns: 1fr;
   }
 }
+
+.menu-search {
+  margin-bottom: 24px;
+}
+
+.menu-search input {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.menu-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.search-results-info {
+  color: var(--muted);
+  margin-bottom: 12px;
+}

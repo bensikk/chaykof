@@ -8,8 +8,8 @@
     "dev": "nodemon server.js",
     "db:create": "node scripts/db.js create",
     "db:setup": "node scripts/db.js setup",
-    "db:seed": "node scripts/db.js seed",
-    "db:migrate": "node scripts/db.js migrate"
+    "db:migrate": "node scripts/db.js migrate",
+    "menu:import": "node scripts/db.js import"
   },
   "keywords": [],
   "author": "",

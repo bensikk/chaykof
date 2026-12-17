@@ -1,8 +1,8 @@
 // Робота з базою даних:
 //   npm run db:create   — створити базу DB_NAME, якщо її немає
 //   npm run db:setup    — створити таблиці з нуля (database/setup.sql). УВАГА: видаляє всі дані!
-//   npm run db:seed     — заповнити меню (database/add_products.sql). Замінює всі товари!
 //   npm run db:migrate  — оновити стару базу (database/migrate_*.sql), дані зберігаються
+//   npm run menu:import — завантажити актуальне меню й інформацію про кафе з choiceqr
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 
 const fs = require('fs');
@@ -52,10 +52,21 @@ const commands = {
     }
   },
   setup: () => runSqlFiles(['setup.sql']),
-  seed: () => runSqlFiles(['add_products.sql']),
   migrate: () => runSqlFiles(
     fs.readdirSync(DATABASE_DIR).filter((f) => /^migrate_.*\.sql$/.test(f)).sort()
   ),
+  async import() {
+    const pool = require('../config/database');
+    const { importMenu, CHOICEQR_URL } = require('../services/menuImport');
+    try {
+      console.log(`→ ${CHOICEQR_URL}`);
+      const s = await importMenu();
+      console.log(`Категорії: +${s.categoriesCreated} нових, ${s.categoriesUpdated} оновлено, ${s.categoriesRemoved} порожніх видалено`);
+      console.log(`Товари: +${s.productsCreated} нових, ${s.productsUpdated} оновлено, ${s.productsHidden} приховано, ${s.productsRemoved} старих видалено`);
+    } finally {
+      await pool.end();
+    }
+  },
 };
 
 const command = commands[process.argv[2]];

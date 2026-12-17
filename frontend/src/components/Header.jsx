@@ -37,6 +37,10 @@ export default function Header() {
           <nav className="nav">
             <Link to="/" className="nav-link" onClick={closeMenu}>Головна</Link>
             <Link to="/menu" className="nav-link" onClick={closeMenu}>Меню</Link>
+            {user && (
+              <Link to="/orders" className="nav-link" onClick={closeMenu}>Мої замовлення</Link>
+            )}
+            <Link to="/feedback" className="nav-link" onClick={closeMenu}>Відгук</Link>
             {user?.role === 'admin' && (
               <Link to="/admin" className="nav-link admin-link" onClick={closeMenu}>🔧 Адмін</Link>
             )}
@@ -47,7 +51,7 @@ export default function Header() {
 
           <div className="header-actions">
             <Link to="/cart" className="cart-link" onClick={closeMenu}>
-              🛒 Кошик ({cart.length})
+              🛒 Кошик ({cart.reduce((sum, item) => sum + item.quantity, 0)})
             </Link>
 
             {user ? (

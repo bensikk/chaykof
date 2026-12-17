@@ -41,10 +41,9 @@ export default function Cart() {
         table_number: orderType === 'dine_in' ? tableNumber.trim() : null
       });
 
-      alert('Замовлення успішно створено!');
       clearCart();
-      setTableNumber('');
-      setOrderType('takeaway');
+      // На сторінці «Мої замовлення» гість бачить, як змінюється статус
+      navigate('/orders');
     } catch (err) {
       setOrderError(getErrorMessage(err, 'Не вдалося оформити замовлення'));
     } finally {
