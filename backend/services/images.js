@@ -1,6 +1,7 @@
 // Фото товарів: прийом файлу, стискання і зберігання.
 // Локально фото лежать у backend/uploads. На Vercel диска немає, тому там фото йдуть
-// у Vercel Blob (вмикається сам, коли задано BLOB_READ_WRITE_TOKEN).
+// у Vercel Blob. Vercel підключає Blob або токеном BLOB_READ_WRITE_TOKEN (старий спосіб),
+// або змінною BLOB_STORE_ID з тимчасовим ключем функції (OIDC); бібліотека вміє обидва.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -12,7 +13,7 @@ const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 const MAX_UPLOAD_MB = 15;
 const MAX_SIDE_PX = 1200;
 
-const usesBlobStorage = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+const usesBlobStorage = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 const BLOB_HOST = /^https:\/\/[^/]+\.blob\.vercel-storage\.com\//;
 
 // Файл тримаємо в пам'яті: зберігаємо вже стиснуту версію
@@ -50,11 +51,18 @@ async function saveProductImage(file) {
 
   if (usesBlobStorage) {
     const { put } = require('@vercel/blob');
-    const blob = await put(`products/${filename}`, buffer, {
-      access: 'public',
-      contentType: 'image/webp',
-    });
-    return blob.url;
+    try {
+      const blob = await put(`products/${filename}`, buffer, {
+        access: 'public',
+        contentType: 'image/webp',
+      });
+      return blob.url;
+    } catch (err) {
+      console.error('Blob upload failed:', err);
+      // Найчастіша причина: сховище створене як Private, а фото меню мають бачити всі гості
+      throw new HttpError(503, `Не вдалося зберегти фото у Vercel Blob: ${err.message}. `
+        + 'Сховище має бути публічним (Public)');
+    }
   }
 
   if (process.env.VERCEL) {
