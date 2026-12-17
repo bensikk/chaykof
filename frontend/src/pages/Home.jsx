@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import CafeInfo from '../components/CafeInfo';
 import '../styles/Home.css';
 
 export default function Home() {
@@ -22,10 +21,6 @@ export default function Home() {
           </Link>
         </div>
       </section>
-
-      <div className="home-cafe-info">
-        <CafeInfo />
-      </div>
 
       {/* Features Section */}
       <section className="features">

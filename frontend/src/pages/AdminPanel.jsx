@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api, { getErrorMessage } from '../api/client';
 import { useRequireRole } from '../context/AuthContext';
 import { PRODUCT_LABELS } from '../constants/labels';
+import ProductPhotoCell from '../components/ProductPhotoCell';
 import '../styles/AdminPanel.css';
 
 export default function AdminPanel() {
@@ -9,6 +10,8 @@ export default function AdminPanel() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [onlyWithoutPhoto, setOnlyWithoutPhoto] = useState(false);
+  const [productSearch, setProductSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [variants, setVariants] = useState([{ label: 'Стандарт', grams: '', price: '', is_default: true }]);
@@ -222,9 +225,18 @@ export default function AdminPanel() {
   const previewImage = imageFile ? URL.createObjectURL(imageFile) : (formData.image_url || '');
   
   // Товари обраної категорії
-  const filteredProducts = selectedCategory
-    ? products.filter(p => p.category_id === selectedCategory)
-    : products;
+  const query = productSearch.trim().toLowerCase();
+  const filteredProducts = products.filter(p =>
+    (selectedCategory === null || p.category_id === selectedCategory) &&
+    (!onlyWithoutPhoto || !p.image_url) &&
+    (!query || p.name.toLowerCase().includes(query))
+  );
+  const withPhotoCount = products.filter(p => p.image_url).length;
+
+  // Після завантаження фото оновлюємо лише цей товар, без перезавантаження списку
+  const handlePhotoChange = (productId, imageUrl) => {
+    setProducts(prev => prev.map(p => (p.id === productId ? { ...p, image_url: imageUrl } : p)));
+  };
 
   if (!allowed) return null;
 
@@ -418,6 +430,25 @@ export default function AdminPanel() {
       <div className="products-table">
         <div className="table-header">
           <h2>Список товарів ({filteredProducts.length} / {products.length})</h2>
+          <span className="photo-stats">📷 Фото є у {withPhotoCount} з {products.length}</span>
+        </div>
+
+        <div className="admin-list-tools">
+          <input
+            type="search"
+            className="admin-search"
+            placeholder="🔍 Пошук товару..."
+            value={productSearch}
+            onChange={(e) => setProductSearch(e.target.value)}
+          />
+          <label className="label-checkbox">
+            <input
+              type="checkbox"
+              checked={onlyWithoutPhoto}
+              onChange={(e) => setOnlyWithoutPhoto(e.target.checked)}
+            />
+            Лише без фото ({products.length - withPhotoCount})
+          </label>
         </div>
         
         <div className="categories-filter">
@@ -442,6 +473,7 @@ export default function AdminPanel() {
           <table>
             <thead>
               <tr>
+                <th>Фото</th>
                 <th>Назва</th>
                 <th>Категорія</th>
                 <th>Ціна</th>
@@ -452,6 +484,9 @@ export default function AdminPanel() {
             <tbody>
               {filteredProducts.map(product => (
                 <tr key={product.id}>
+                  <td data-label="Фото">
+                    <ProductPhotoCell product={product} onChange={handlePhotoChange} />
+                  </td>
                   <td data-label="Назва">{product.name}</td>
                   <td data-label="Категорія">{product.category_name}</td>
                   <td data-label="Ціна">{product.price} ₴</td>

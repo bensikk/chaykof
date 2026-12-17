@@ -30,7 +30,13 @@ export default function Footer() {
 
         <div className="footer-section">
           <h3>🕐 Години роботи</h3>
+          {info && (
+            <p className={`footer-status ${info.openNow ? 'open' : 'closed'}`}>
+              ● {info.openNow ? 'Зараз відкрито' : 'Зараз зачинено'}
+            </p>
+          )}
           {info && formatWorkTime(info.workTime).map((line) => <p key={line}>{line}</p>)}
+          {info?.wifi && <p>📶 Wi-Fi: {info.wifi}</p>}
         </div>
 
         <div className="footer-section">

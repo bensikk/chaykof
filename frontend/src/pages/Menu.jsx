@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
-import CafeInfo from '../components/CafeInfo';
 import '../styles/Menu.css';
 
 const POPULAR = 'popular';
@@ -76,8 +75,6 @@ export default function Menu() {
   return (
     <div className="menu">
       <h1>Наше меню</h1>
-
-      <CafeInfo />
 
       <div className="menu-search">
         <input

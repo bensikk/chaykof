@@ -51,3 +51,16 @@
     gap: 20px;
   }
 }
+
+.footer-section .footer-status {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.footer-section .footer-status.open {
+  color: #10b981;
+}
+
+.footer-section .footer-status.closed {
+  color: #ef4444;
+}

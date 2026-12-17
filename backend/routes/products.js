@@ -1,32 +1,13 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
 const pool = require('../config/database');
 const { withTransaction } = require('../config/database');
 const { verifyToken, isAdmin } = require('../middleware/auth');
 const { HttpError, asyncHandler, toPositiveInt, parseId } = require('../utils/http');
+const { imageUpload, saveProductImage, deleteImageIfUnused, MAX_UPLOAD_MB } = require('../services/images');
 
 const router = express.Router();
 
-// Завантаження зображень товарів
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: path.join(__dirname, '..', 'uploads'),
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname);
-      const base = path.basename(file.originalname, ext).replace(/\s+/g, '_');
-      cb(null, `${base}_${Date.now()}_${Math.round(Math.random() * 1e6)}${ext}`);
-    },
-  }),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
-      cb(null, true);
-    } else {
-      cb(new HttpError(400, 'Тільки зображення дозволені'));
-    }
-  },
-});
 
 const PRODUCT_SELECT = `
   SELECT
@@ -179,13 +160,44 @@ router.get('/popular', asyncHandler(async (req, res) => {
   res.json(result.rows);
 }));
 
-// Завантаження зображення (адмін)
-router.post('/upload', verifyToken, isAdmin, upload.single('image'), (req, res) => {
-  if (!req.file) {
-    throw new HttpError(400, 'Файл не завантажено');
+// Завантаження фото для форми товару (адмін): повертає адресу, яку потім зберігає форма
+router.post('/upload', verifyToken, isAdmin, imageUpload, asyncHandler(async (req, res) => {
+  const url = await saveProductImage(req.file);
+  res.json({ success: true, url });
+}));
+
+// Фото одразу для товару (адмін): швидке додавання зі списку товарів
+router.post('/:id/image', verifyToken, isAdmin, imageUpload, asyncHandler(async (req, res) => {
+  const productId = parseId(req.params.id, 'Product not found');
+  const current = await pool.query('SELECT image_url FROM products WHERE id = $1', [productId]);
+  if (current.rows.length === 0) {
+    throw new HttpError(404, 'Product not found');
   }
-  res.json({ success: true, url: `/uploads/${req.file.filename}` });
-});
+
+  const url = await saveProductImage(req.file);
+  await pool.query(
+    'UPDATE products SET image_url = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+    [url, productId]
+  );
+  await deleteImageIfUnused(pool, current.rows[0].image_url);
+  res.json({ message: 'Фото збережено', image_url: url });
+}));
+
+// Прибрати фото товару (адмін)
+router.delete('/:id/image', verifyToken, isAdmin, asyncHandler(async (req, res) => {
+  const productId = parseId(req.params.id, 'Product not found');
+  const current = await pool.query('SELECT image_url FROM products WHERE id = $1', [productId]);
+  if (current.rows.length === 0) {
+    throw new HttpError(404, 'Product not found');
+  }
+
+  await pool.query(
+    'UPDATE products SET image_url = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+    [productId]
+  );
+  await deleteImageIfUnused(pool, current.rows[0].image_url);
+  res.json({ message: 'Фото прибрано' });
+}));
 
 // Один товар
 router.get('/:id', asyncHandler(async (req, res) => {
@@ -220,6 +232,8 @@ router.put('/:id', verifyToken, isAdmin, asyncHandler(async (req, res) => {
   const productId = parseId(req.params.id, 'Product not found');
   const data = parseProductBody(req.body);
 
+  const previous = await pool.query('SELECT image_url FROM products WHERE id = $1', [productId]);
+
   const product = await withTransaction(async (client) => {
     const result = await client.query(
       `UPDATE products
@@ -235,6 +249,11 @@ router.put('/:id', verifyToken, isAdmin, asyncHandler(async (req, res) => {
     return result.rows[0];
   });
 
+  // Якщо фото замінили, старий файл більше не потрібен
+  if (previous.rows[0]?.image_url !== product.image_url) {
+    await deleteImageIfUnused(pool, previous.rows[0]?.image_url);
+  }
+
   res.json({ message: 'Product updated successfully', product });
 }));
 
@@ -244,10 +263,11 @@ router.delete('/:id', verifyToken, isAdmin, asyncHandler(async (req, res) => {
   const productId = parseId(req.params.id, 'Product not found');
 
   try {
-    const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING id', [productId]);
+    const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING image_url', [productId]);
     if (result.rows.length === 0) {
       throw new HttpError(404, 'Product not found');
     }
+    await deleteImageIfUnused(pool, result.rows[0].image_url);
     res.json({ message: 'Товар видалено', hidden: false });
   } catch (err) {
     if (err.code !== '23503') throw err; // 23503 — на товар посилаються замовлення
@@ -264,7 +284,7 @@ router.delete('/:id', verifyToken, isAdmin, asyncHandler(async (req, res) => {
 router.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'Файл занадто великий. Максимум 10MB'
+      ? `Файл занадто великий. Максимум ${MAX_UPLOAD_MB}MB`
       : `Помилка завантаження файлу: ${err.message}`;
     return next(new HttpError(400, message));
   }

@@ -9,6 +9,7 @@
 //   - товари, додані вручну в адмінці, не чіпає.
 const pool = require('../config/database');
 const { withTransaction } = require('../config/database');
+const { localImageExists } = require('./images');
 
 const CHOICEQR_URL = (process.env.CHOICEQR_URL || 'https://chaykof907.choiceqr.com').replace(/\/+$/, '');
 const LABEL_TYPES = ['new', 'spicy', 'middle-spicy', 'vegetarian', 'vegan'];
@@ -193,7 +194,7 @@ const syncCategories = async (client, sections, stats) => {
 
 const syncProducts = async (client, sections, categoryIds, stats) => {
   const existing = (await client.query(
-    'SELECT id, name, category_id, external_id, source FROM products'
+    'SELECT id, name, category_id, external_id, source, image_url FROM products'
   )).rows;
   const byExternal = new Map(existing.filter((p) => p.external_id).map((p) => [p.external_id, p]));
   const claimed = new Set(); // id наявних товарів, які знайшли пару
@@ -218,16 +219,17 @@ const syncProducts = async (client, sections, categoryIds, stats) => {
       if (match) {
         claimed.add(match.id);
         productId = match.id;
+        // Фото, завантажене в адмінці, важливіше за фото з choiceqr.
+        // Старі шляхи на файли, яких немає на диску, замінюємо.
+        const imageUrl = localImageExists(match.image_url) ? match.image_url : (item.imageUrl || null);
         await client.query(
           `UPDATE products
            SET name = $1, description = $2, price = $3, category_id = $4, labels = $5,
-               position = $6, available = $7,
-               -- фото, завантажене в адмінці, важливіше за фото з choiceqr
-               image_url = CASE WHEN image_url LIKE '/uploads/%' THEN image_url ELSE COALESCE($8, image_url) END,
+               position = $6, available = $7, image_url = $8,
                source = 'choiceqr', external_id = $9, updated_at = CURRENT_TIMESTAMP
            WHERE id = $10`,
           [item.name, item.description, item.price, categoryId, item.labels,
-            item.position, item.available, item.imageUrl, item.externalId, productId]
+            item.position, item.available, imageUrl, item.externalId, productId]
         );
         stats.productsUpdated++;
       } else {
