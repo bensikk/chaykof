@@ -86,6 +86,16 @@ export default function ManagerPanel() {
     }
   };
 
+  const deleteFeedback = async (id) => {
+    if (!window.confirm('Видалити відгук? Його не можна буде відновити.')) return;
+    try {
+      await api.delete(`/feedback/${id}`);
+      setFeedback((prev) => prev.filter((f) => f.id !== id));
+    } catch (err) {
+      alert('Помилка: ' + getErrorMessage(err));
+    }
+  };
+
   const updateOrderStatus = async (orderId, newStatus) => {
     try {
       await api.patch(`/orders/${orderId}/status`, { status: newStatus });
@@ -149,7 +159,7 @@ export default function ManagerPanel() {
     return (
       <div className="manager-panel">
         <h1>💬 Відгуки гостей</h1>
-        <FeedbackList feedback={feedback} onMarkRead={markFeedbackRead} />
+        <FeedbackList feedback={feedback} onMarkRead={markFeedbackRead} onDelete={deleteFeedback} />
       </div>
     );
   }
@@ -176,7 +186,7 @@ export default function ManagerPanel() {
       </div>
 
       {tab === 'feedback' ? (
-        <FeedbackList feedback={feedback} onMarkRead={markFeedbackRead} />
+        <FeedbackList feedback={feedback} onMarkRead={markFeedbackRead} onDelete={deleteFeedback} />
       ) : (
       <>
 

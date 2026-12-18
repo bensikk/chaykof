@@ -2,7 +2,7 @@ import React from 'react';
 import '../styles/Feedback.css';
 
 // Відгуки гостей для панелі менеджера
-export default function FeedbackList({ feedback, onMarkRead }) {
+export default function FeedbackList({ feedback, onMarkRead, onDelete }) {
   if (feedback.length === 0) {
     return <p className="no-orders">Відгуків ще немає</p>;
   }
@@ -23,11 +23,16 @@ export default function FeedbackList({ feedback, onMarkRead }) {
             </span>
           </header>
           {f.comment && <p>{f.comment}</p>}
-          {!f.is_read && (
-            <button className="btn btn-sm btn-secondary" onClick={() => onMarkRead(f.id)}>
-              ✓ Прочитано
+          <div className="feedback-actions">
+            {!f.is_read && (
+              <button className="btn btn-sm btn-secondary" onClick={() => onMarkRead(f.id)}>
+                ✓ Прочитано
+              </button>
+            )}
+            <button className="btn btn-sm btn-danger" onClick={() => onDelete(f.id)}>
+              🗑 Видалити
             </button>
-          )}
+          </div>
         </div>
       ))}
     </div>

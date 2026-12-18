@@ -60,4 +60,14 @@ router.patch('/:id/read', verifyToken, isManagerOrAdmin, asyncHandler(async (req
   res.json({ message: 'OK' });
 }));
 
+// Видалити відгук (наприклад, спам)
+router.delete('/:id', verifyToken, isManagerOrAdmin, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id, 'Feedback not found');
+  const result = await pool.query('DELETE FROM feedback WHERE id = $1 RETURNING id', [id]);
+  if (result.rows.length === 0) {
+    throw new HttpError(404, 'Feedback not found');
+  }
+  res.json({ message: 'OK' });
+}));
+
 module.exports = router;

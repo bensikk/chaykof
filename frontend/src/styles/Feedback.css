@@ -81,3 +81,19 @@
   margin: 0 0 10px;
   white-space: pre-wrap;
 }
+
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback-actions .btn-danger {
+  background: #ef4444;
+  color: #ffffff;
+  border: none;
+}
+
+.feedback-actions .btn-danger:hover {
+  background: #dc2626;
+}
